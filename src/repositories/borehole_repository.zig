@@ -50,6 +50,40 @@ pub const BoreholeRepository = struct {
         self.db.mutex.lock();
         defer self.db.mutex.unlock();
 
+        try self.db.ensureWritable();
+        if (self.db.pg) |pg| {
+            var lat_buf: [32]u8 = undefined;
+            var lng_buf: [32]u8 = undefined;
+            var depth_buf: [32]u8 = undefined;
+            var yield_buf: [32]u8 = undefined;
+
+            const lat_str = std.fmt.bufPrint(&lat_buf, "{d:.6}", .{borehole.lat}) catch "0.0";
+            const lng_str = std.fmt.bufPrint(&lng_buf, "{d:.6}", .{borehole.lng}) catch "0.0";
+            const depth_str = std.fmt.bufPrint(&depth_buf, "{d:.2}", .{borehole.depth_m}) catch "10.0";
+            const yield_str = std.fmt.bufPrint(&yield_buf, "{d}", .{borehole.yield_lph}) catch "0";
+            const vis_str = if (borehole.is_visible) "true" else "false";
+
+            var res = pg.execParamsSlice(
+                "INSERT INTO boreholes (id, name, lat, lng, depth_m, pump_type, yield_lph, status, water_quality, implemented_date, last_maintained, is_visible) VALUES ($1, $2, $3::float8, $4::float8, $5::float8, $6, $7::int4, $8, $9, $10::date, $11::date, $12::bool) ON CONFLICT (id) DO NOTHING;",
+                &.{
+                    borehole.id,
+                    borehole.name,
+                    lat_str,
+                    lng_str,
+                    depth_str,
+                    borehole.pump_type.toString(),
+                    yield_str,
+                    borehole.status.toString(),
+                    borehole.water_quality,
+                    borehole.implemented_date,
+                    borehole.last_maintained,
+                    vis_str,
+                },
+            );
+            defer res.deinit();
+            if (!res.isOk()) return error.DatabaseUnavailable;
+        }
+
         const heap_b: Borehole = .{
             .id = try self.db.allocator.dupe(u8, borehole.id),
             .name = try self.db.allocator.dupe(u8, borehole.name),
@@ -71,9 +105,24 @@ pub const BoreholeRepository = struct {
     pub fn update(self: BoreholeRepository, id: []const u8, name: []const u8, depth_m: f64, pump_type: PumpType, yield_lph: u32, implemented_date: ?[]const u8) bool {
         self.db.mutex.lock();
         defer self.db.mutex.unlock();
+        if (self.db.isDegradedReadOnly()) return false;
 
         for (self.db.boreholes.items) |*b| {
             if (std.mem.eql(u8, b.id, id)) {
+                const new_idate = implemented_date orelse b.implemented_date;
+                if (self.db.pg) |pg| {
+                    var depth_buf: [32]u8 = undefined;
+                    var yield_buf: [32]u8 = undefined;
+                    const depth_str = std.fmt.bufPrint(&depth_buf, "{d:.2}", .{depth_m}) catch "10.0";
+                    const yield_str = std.fmt.bufPrint(&yield_buf, "{d}", .{yield_lph}) catch "0";
+
+                    var res = pg.execParamsSlice(
+                        "UPDATE boreholes SET name = $2, depth_m = $3::float8, pump_type = $4, yield_lph = $5::int4, implemented_date = $6::date WHERE id = $1;",
+                        &.{ id, name, depth_str, pump_type.toString(), yield_str, new_idate },
+                    );
+                    defer res.deinit();
+                    if (!res.isOk()) return false;
+                }
                 b.name = self.db.allocator.dupe(u8, name) catch b.name;
                 b.depth_m = depth_m;
                 b.pump_type = pump_type;
@@ -90,11 +139,24 @@ pub const BoreholeRepository = struct {
     pub fn patchStatus(self: BoreholeRepository, id: []const u8, status: ?BoreholeStatus, is_visible: ?bool) bool {
         self.db.mutex.lock();
         defer self.db.mutex.unlock();
+        if (self.db.isDegradedReadOnly()) return false;
 
         for (self.db.boreholes.items) |*b| {
             if (std.mem.eql(u8, b.id, id)) {
-                if (status) |st| b.status = st;
-                if (is_visible) |vis| b.is_visible = vis;
+                const new_status = status orelse b.status;
+                const new_vis = is_visible orelse b.is_visible;
+
+                if (self.db.pg) |pg| {
+                    const vis_str = if (new_vis) "true" else "false";
+                    var res = pg.execParamsSlice(
+                        "UPDATE boreholes SET status = $2, is_visible = $3::bool WHERE id = $1;",
+                        &.{ id, new_status.toString(), vis_str },
+                    );
+                    defer res.deinit();
+                    if (!res.isOk()) return false;
+                }
+                b.status = new_status;
+                b.is_visible = new_vis;
                 return true;
             }
         }
@@ -104,9 +166,18 @@ pub const BoreholeRepository = struct {
     pub fn delete(self: BoreholeRepository, id: []const u8) bool {
         self.db.mutex.lock();
         defer self.db.mutex.unlock();
+        if (self.db.isDegradedReadOnly()) return false;
 
         for (self.db.boreholes.items, 0..) |b, i| {
             if (std.mem.eql(u8, b.id, id)) {
+                if (self.db.pg) |pg| {
+                    var res = pg.execParamsSlice(
+                        "DELETE FROM boreholes WHERE id = $1;",
+                        &.{id},
+                    );
+                    defer res.deinit();
+                    if (!res.isOk()) return false;
+                }
                 _ = self.db.boreholes.orderedRemove(i);
                 return true;
             }

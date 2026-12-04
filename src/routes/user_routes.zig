@@ -2,9 +2,28 @@ const std = @import("std");
 const UserService = @import("../services/user_service.zig").UserService;
 const Request = @import("../server/request.zig").Request;
 const Response = @import("../server/response.zig").Response;
+const User = @import("../models/user.zig").User;
 const UserRole = @import("../models/user.zig").UserRole;
 const Middleware = @import("../server/middleware.zig").Middleware;
+const Rbac = @import("../auth/rbac.zig").Rbac;
 const Validation = @import("../utils/validation.zig").Validation;
+const pagination_mod = @import("../utils/pagination.zig");
+const Pagination = pagination_mod.Pagination;
+const PageParams = pagination_mod.PageParams;
+
+fn compareUsers(params: PageParams, a: User, b: User) bool {
+    const sb = params.sort_by orelse "id";
+    const cmp: std.math.Order = if (std.mem.eql(u8, sb, "name"))
+        std.mem.order(u8, a.name, b.name)
+    else if (std.mem.eql(u8, sb, "email"))
+        std.mem.order(u8, a.email, b.email)
+    else if (std.mem.eql(u8, sb, "role"))
+        std.mem.order(u8, a.role.toString(), b.role.toString())
+    else
+        std.mem.order(u8, a.id, b.id);
+
+    return if (params.order == .desc) cmp == .gt else cmp == .lt;
+}
 
 /// POST /users/register
 pub fn handleRegister(service: *const UserService, req: *const Request, res: *const Response) !void {
@@ -35,10 +54,7 @@ pub fn handleRegister(service: *const UserService, req: *const Request, res: *co
         };
     };
 
-    const json = try std.fmt.allocPrint(res.allocator,
-        "{{\"message\":\"User registered successfully.\",\"user_id\":\"{s}\"}}",
-        .{result.user_id}
-    );
+    const json = try std.fmt.allocPrint(res.allocator, "{{\"message\":\"User registered successfully.\",\"user_id\":\"{s}\"}}", .{result.user_id});
     defer res.allocator.free(json);
 
     try res.created(json);
@@ -65,10 +81,7 @@ pub fn handleLogin(service: *const UserService, req: *const Request, res: *const
         };
     };
 
-    const json = try std.fmt.allocPrint(res.allocator,
-        "{{\"token\":\"{s}\",\"expires_in\":{d},\"role\":\"{s}\"}}",
-        .{ result.token, result.expires_in, result.role }
-    );
+    const json = try std.fmt.allocPrint(res.allocator, "{{\"token\":\"{s}\",\"expires_in\":{d},\"role\":\"{s}\"}}", .{ result.token, result.expires_in, result.role });
     defer res.allocator.free(json);
 
     try res.ok(json);
@@ -78,38 +91,74 @@ pub fn handleLogin(service: *const UserService, req: *const Request, res: *const
 pub fn handleListUsers(service: *const UserService, req: *const Request, res: *const Response) !void {
     if (!try Middleware.requireAdmin(req, res)) return;
 
-    const users = try service.listUsers(res.allocator);
-    defer res.allocator.free(users);
+    const page_params = Pagination.parse(req) catch {
+        return try res.badRequest("Invalid pagination or sorting parameters. Expected limit (1..500), offset (>=0), page (>=1), order (asc|desc).");
+    };
+
+    var role_filter: ?UserRole = null;
+    if (req.getQueryParam("role")) |r_str| {
+        role_filter = UserRole.fromString(r_str) orelse {
+            return try res.badRequest("Invalid role query parameter.");
+        };
+    }
+
+    const raw_users = try service.listUsers(res.allocator);
+    defer res.allocator.free(raw_users);
+
+    var filtered: std.ArrayList(User) = .empty;
+    defer filtered.deinit(res.allocator);
+
+    for (raw_users) |u| {
+        if (role_filter) |rf| {
+            if (u.role != rf) continue;
+        }
+        if (page_params.search) |q| {
+            if (!Pagination.containsIgnoreCase(u.id, q) and
+                !Pagination.containsIgnoreCase(u.name, q) and
+                !Pagination.containsIgnoreCase(u.email, q))
+            {
+                continue;
+            }
+        }
+        try filtered.append(res.allocator, u);
+    }
+
+    if (page_params.sort_by != null or page_params.order == .desc) {
+        std.mem.sort(User, filtered.items, page_params, compareUsers);
+    }
+
+    const total_matching = filtered.items.len;
+    const paged_slice = Pagination.slicePage(User, filtered.items, page_params);
 
     var buf: std.ArrayList(u8) = .empty;
     defer buf.deinit(res.allocator);
     try buf.appendSlice(res.allocator, "[");
-    for (users, 0..) |u, i| {
+    for (paged_slice, 0..) |u, i| {
         if (i > 0) try buf.appendSlice(res.allocator, ",");
-        const item = try std.fmt.allocPrint(res.allocator,
-            "{{\"id\":\"{s}\",\"name\":\"{s}\",\"email\":\"{s}\",\"role\":\"{s}\"}}",
-            .{ u.id, u.name, u.email, u.role.toString() }
-        );
+        const item = try std.fmt.allocPrint(res.allocator, "{{\"id\":\"{s}\",\"name\":\"{s}\",\"email\":\"{s}\",\"role\":\"{s}\"}}", .{ u.id, u.name, u.email, u.role.toString() });
         defer res.allocator.free(item);
         try buf.appendSlice(res.allocator, item);
     }
     try buf.appendSlice(res.allocator, "]");
 
-    try res.ok(buf.items);
+    const final_body = try Pagination.formatResponse(res.allocator, buf.items, total_matching, page_params);
+    defer res.allocator.free(final_body);
+
+    try res.ok(final_body);
 }
 
 /// GET /users/{id}
 pub fn handleGetUserById(service: *const UserService, user_id: []const u8, req: *const Request, res: *const Response) !void {
-    _ = req;
+    if (!try Middleware.requireAuth(req, res)) return;
+    if (!Rbac.isAdmin(req.user.?) and !std.mem.eql(u8, req.user.?.sub, user_id)) {
+        return try res.forbidden("Users may only view their own profile unless Administrator.");
+    }
     if (!Validation.isValidString(user_id, 1, 50)) {
         return try res.badRequest("Invalid user ID parameter.");
     }
     const user = service.getUserById(user_id) orelse return try res.notFound("User not found.");
 
-    const json = try std.fmt.allocPrint(res.allocator,
-        "{{\"id\":\"{s}\",\"name\":\"{s}\",\"email\":\"{s}\",\"role\":\"{s}\"}}",
-        .{ user.id, user.name, user.email, user.role.toString() }
-    );
+    const json = try std.fmt.allocPrint(res.allocator, "{{\"id\":\"{s}\",\"name\":\"{s}\",\"email\":\"{s}\",\"role\":\"{s}\"}}", .{ user.id, user.name, user.email, user.role.toString() });
     defer res.allocator.free(json);
 
     try res.ok(json);
@@ -118,6 +167,9 @@ pub fn handleGetUserById(service: *const UserService, user_id: []const u8, req: 
 /// PUT /users/{id}
 pub fn handleUpdateUser(service: *const UserService, user_id: []const u8, req: *const Request, res: *const Response) !void {
     if (!try Middleware.requireAuth(req, res)) return;
+    if (!Rbac.isAdmin(req.user.?) and !std.mem.eql(u8, req.user.?.sub, user_id)) {
+        return try res.forbidden("Users may only update their own profile unless Administrator.");
+    }
     if (!Validation.isValidString(user_id, 1, 50)) {
         return try res.badRequest("Invalid user ID parameter.");
     }
@@ -149,10 +201,7 @@ pub fn handleUpdateUser(service: *const UserService, user_id: []const u8, req: *
         return try res.notFound("User not found.");
     }
 
-    const json = try std.fmt.allocPrint(res.allocator,
-        "{{\"message\":\"User {s} profile updated successfully.\"}}",
-        .{user_id}
-    );
+    const json = try std.fmt.allocPrint(res.allocator, "{{\"message\":\"User {s} profile updated successfully.\"}}", .{user_id});
     defer res.allocator.free(json);
 
     try res.ok(json);
@@ -180,10 +229,7 @@ pub fn handleUpdateUserRole(service: *const UserService, user_id: []const u8, re
         return try res.notFound("User not found.");
     }
 
-    const json = try std.fmt.allocPrint(res.allocator,
-        "{{\"message\":\"User {s} role updated to {s}.\"}}",
-        .{ user_id, new_role.toString() }
-    );
+    const json = try std.fmt.allocPrint(res.allocator, "{{\"message\":\"User {s} role updated to {s}.\"}}", .{ user_id, new_role.toString() });
     defer res.allocator.free(json);
 
     try res.ok(json);
@@ -200,10 +246,7 @@ pub fn handleDeleteUser(service: *const UserService, user_id: []const u8, req: *
         return try res.notFound("User not found.");
     }
 
-    const json = try std.fmt.allocPrint(res.allocator,
-        "{{\"message\":\"User {s} deleted successfully.\"}}",
-        .{user_id}
-    );
+    const json = try std.fmt.allocPrint(res.allocator, "{{\"message\":\"User {s} deleted successfully.\"}}", .{user_id});
     defer res.allocator.free(json);
 
     try res.ok(json);

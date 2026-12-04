@@ -6,6 +6,10 @@ const Response = @import("response.zig").Response;
 const Middleware = @import("middleware.zig").Middleware;
 const Logger = @import("../observability/logger.zig").Logger;
 const Metrics = @import("../observability/metrics.zig").Metrics;
+const Tracing = @import("../observability/tracing.zig").Tracing;
+const net_os = @import("net_os.zig");
+const NetOs = net_os.NetOs;
+const OsSemaphore = net_os.OsSemaphore;
 
 /// Centralized hard limit on maximum allowed HTTP request body size (10 MB).
 /// Prevents unauthenticated memory exhaustion and Out-Of-Memory (OOM) denial-of-service attacks.
@@ -14,45 +18,9 @@ pub const MAX_BODY_SIZE: usize = 10 * 1024 * 1024;
 /// Default socket read/write timeout in milliseconds to mitigate Slowloris attacks.
 pub const DEFAULT_SOCKET_TIMEOUT_MS: u32 = 5000;
 
-pub const SOCKET = usize;
-pub const INVALID_SOCKET: SOCKET = ~@as(SOCKET, 0);
-pub const SOCKET_ERROR: i32 = -1;
-pub const SOL_SOCKET: i32 = 0xffff;
-pub const SO_RCVTIMEO: i32 = 0x1006;
-pub const SO_SNDTIMEO: i32 = 0x1005;
-
-const WSADATA = extern struct {
-    wVersion: u16,
-    wHighVersion: u16,
-    szDescription: [257]u8,
-    szSystemStatus: [129]u8,
-    iMaxSockets: u16,
-    iMaxUdpDg: u16,
-    lpVendorInfo: ?*u8,
-};
-
-const sockaddr_in = extern struct {
-    sin_family: u16 = 2, // AF_INET
-    sin_port: u16,
-    sin_addr: u32,
-    sin_zero: [8]u8 = [_]u8{ 0, 0, 0, 0, 0, 0, 0, 0 },
-};
-
-extern "ws2_32" fn WSAStartup(wVersionRequired: u16, lpWSAData: *WSADATA) callconv(std.builtin.CallingConvention.winapi) i32;
-extern "ws2_32" fn WSACleanup() callconv(std.builtin.CallingConvention.winapi) i32;
-extern "ws2_32" fn socket(af: i32, type_: i32, protocol: i32) callconv(std.builtin.CallingConvention.winapi) SOCKET;
-extern "ws2_32" fn bind(s: SOCKET, name: *const anyopaque, namelen: i32) callconv(std.builtin.CallingConvention.winapi) i32;
-extern "ws2_32" fn listen(s: SOCKET, backlog: i32) callconv(std.builtin.CallingConvention.winapi) i32;
-extern "ws2_32" fn accept(s: SOCKET, addr: ?*anyopaque, addrlen: ?*i32) callconv(std.builtin.CallingConvention.winapi) SOCKET;
-extern "ws2_32" fn recv(s: SOCKET, buf: [*]u8, len: i32, flags: i32) callconv(std.builtin.CallingConvention.winapi) i32;
-extern "ws2_32" fn shutdown(s: SOCKET, how: i32) callconv(std.builtin.CallingConvention.winapi) i32;
-extern "ws2_32" fn closesocket(s: SOCKET) callconv(std.builtin.CallingConvention.winapi) i32;
-extern "ws2_32" fn setsockopt(s: SOCKET, level: i32, optname: i32, optval: [*]const u8, optlen: i32) callconv(std.builtin.CallingConvention.winapi) i32;
-
-extern "kernel32" fn CreateSemaphoreW(lpAttributes: ?*anyopaque, lInitialCount: i32, lMaximumCount: i32, lpName: ?[*:0]const u16) callconv(std.builtin.CallingConvention.winapi) ?*anyopaque;
-extern "kernel32" fn WaitForSingleObject(hHandle: *anyopaque, dwMilliseconds: u32) callconv(std.builtin.CallingConvention.winapi) u32;
-extern "kernel32" fn ReleaseSemaphore(hSemaphore: *anyopaque, lReleaseCount: i32, lpPreviousCount: ?*i32) callconv(std.builtin.CallingConvention.winapi) i32;
-extern "kernel32" fn CloseHandle(hObject: *anyopaque) callconv(std.builtin.CallingConvention.winapi) i32;
+pub const SOCKET = net_os.SOCKET;
+pub const INVALID_SOCKET = net_os.INVALID_SOCKET;
+pub const SOCKET_ERROR = net_os.SOCKET_ERROR;
 
 /// Atomic spinlock mutex.
 pub const SpinMutex = struct {
@@ -69,12 +37,12 @@ pub const SpinMutex = struct {
     }
 };
 
-/// Bounded concurrent worker pool preventing thread exhaustion and thread-bombing.
+/// Bounded concurrent worker pool preventing thread exhaustion and thread-bombing (Windows & POSIX).
 pub const WorkerPool = struct {
     pub const QUEUE_CAPACITY = 256;
 
     mutex: SpinMutex = .{},
-    sem: *anyopaque,
+    sem: OsSemaphore,
     queue: [QUEUE_CAPACITY]SOCKET = undefined,
     head: usize = 0,
     tail: usize = 0,
@@ -87,7 +55,7 @@ pub const WorkerPool = struct {
         const pool = try allocator.create(WorkerPool);
         pool.allocator = allocator;
         pool.mutex = .{};
-        pool.sem = CreateSemaphoreW(null, 0, QUEUE_CAPACITY, null) orelse return error.SemaphoreCreateFailed;
+        pool.sem = try OsSemaphore.init(0, QUEUE_CAPACITY);
         pool.head = 0;
         pool.tail = 0;
         pool.count = 0;
@@ -114,42 +82,57 @@ pub const WorkerPool = struct {
         self.count += 1;
         self.mutex.unlock();
 
-        _ = ReleaseSemaphore(self.sem, 1, null);
+        self.sem.post();
         return true;
     }
 
     fn workerThreadFn(self: *WorkerPool, server: *Server) void {
-        while (self.running.load(.monotonic)) {
-            const wait_res = WaitForSingleObject(self.sem, 250);
-            if (wait_res == 0) {
-                var sock: SOCKET = INVALID_SOCKET;
-                self.mutex.lock();
-                if (self.count > 0) {
-                    sock = self.queue[self.head];
-                    self.head = (self.head + 1) % QUEUE_CAPACITY;
-                    self.count -= 1;
-                }
-                self.mutex.unlock();
+        while (true) {
+            self.sem.wait();
 
-                if (sock != INVALID_SOCKET) {
-                    server.processSocket(sock);
-                }
+            var sock: SOCKET = INVALID_SOCKET;
+            self.mutex.lock();
+            if (self.count > 0) {
+                sock = self.queue[self.head];
+                self.head = (self.head + 1) % QUEUE_CAPACITY;
+                self.count -= 1;
             }
+            const should_stop = !self.running.load(.monotonic) and (self.count == 0) and (sock == INVALID_SOCKET);
+            self.mutex.unlock();
+
+            if (sock != INVALID_SOCKET) {
+                server.processSocket(sock);
+            }
+            if (should_stop) break;
         }
     }
 
-    pub fn deinit(self: *WorkerPool) void {
+    /// Drains all queued and active in-flight connections before joining worker threads.
+    pub fn drainAndDeinit(self: *WorkerPool, server: *Server, max_drain_ms: u32) void {
+        var elapsed_ms: u32 = 0;
+        while (elapsed_ms < max_drain_ms) : (elapsed_ms += 10) {
+            self.mutex.lock();
+            const queued = self.count;
+            self.mutex.unlock();
+            const active = server.metrics.active_requests.load(.monotonic);
+            if (queued == 0 and active <= 0) break;
+            NetOs.sleepMs(10);
+        }
+
         self.running.store(false, .seq_cst);
+        for (0..self.threads.len) |_| {
+            self.sem.post();
+        }
         for (self.threads) |t| {
             t.join();
         }
-        _ = CloseHandle(self.sem);
+        self.sem.deinit();
         self.allocator.free(self.threads);
         self.allocator.destroy(self);
     }
 };
 
-/// Enterprise TCP Server managing connections, thread execution, and socket IO.
+/// Cross-platform Enterprise TCP Server managing connections, thread execution, and socket IO.
 pub const Server = struct {
     config: Config,
     router: *Router,
@@ -176,50 +159,15 @@ pub const Server = struct {
         };
     }
 
-    /// Configures receive and send socket timeouts to drop stalled connections cleanly.
-    pub fn configureClientSocket(sock: SOCKET, timeout_ms: u32) !void {
-        const timeout_bytes: [4]u8 = @bitCast(timeout_ms);
-        const rcv_res = setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, &timeout_bytes, @sizeOf(u32));
-        if (rcv_res == SOCKET_ERROR) return error.SocketOptionFailed;
-        const snd_res = setsockopt(sock, SOL_SOCKET, SO_SNDTIMEO, &timeout_bytes, @sizeOf(u32));
-        if (snd_res == SOCKET_ERROR) return error.SocketOptionFailed;
-    }
-
-    /// Starts the TCP socket listener and enters the accept event loop.
+    /// Starts the TCP socket listener and enters the accept event loop until a shutdown signal is received.
     pub fn start(self: *Server) !void {
-        var wsaData: WSADATA = undefined;
-        const wsa_res = WSAStartup(0x0202, &wsaData);
-        if (wsa_res != 0) {
-            self.logger.err("Failed to initialize Winsock: {d}", .{wsa_res});
-            return error.WinsockInitFailed;
-        }
-        defer _ = WSACleanup();
+        try NetOs.initSubsystems();
+        defer NetOs.deinitSubsystems();
 
-        const server_socket = socket(2, 1, 6); // AF_INET=2, SOCK_STREAM=1, IPPROTO_TCP=6
-        if (server_socket == INVALID_SOCKET) {
-            self.logger.err("Failed to create master TCP socket.", .{});
-            return error.SocketCreateFailed;
-        }
-        defer _ = closesocket(server_socket);
-
-        var server_addr: sockaddr_in = .{
-            .sin_family = 2,
-            .sin_port = std.mem.nativeToBig(u16, self.config.port),
-            .sin_addr = 0x0100007F, // 127.0.0.1 in network byte order
-            .sin_zero = [_]u8{ 0, 0, 0, 0, 0, 0, 0, 0 },
+        const server_socket = NetOs.createListenerSocket(self.config.host, self.config.port, 128) catch |err| {
+            self.logger.err("Failed to initialize listener socket on {s}:{d} ({})", .{ self.config.host, self.config.port, err });
+            return err;
         };
-
-        const bind_res = bind(server_socket, @ptrCast(&server_addr), @sizeOf(sockaddr_in));
-        if (bind_res == SOCKET_ERROR) {
-            self.logger.err("Failed to bind socket to port {d}.", .{self.config.port});
-            return error.SocketBindFailed;
-        }
-
-        const listen_res = listen(server_socket, 128);
-        if (listen_res == SOCKET_ERROR) {
-            self.logger.err("Failed to listen on socket.", .{});
-            return error.SocketListenFailed;
-        }
 
         std.debug.print("\n=======================================================\n", .{});
         std.debug.print("  EquiWell Enterprise Backend (Zig v0.17)\n", .{});
@@ -227,25 +175,22 @@ pub const Server = struct {
         std.debug.print("  API Base: /api/v1 (Canonical) + Legacy Root\n", .{});
         std.debug.print("  Worker Pool: {d} Threads (Bounded Capacity {d})\n", .{ self.config.worker_pool_size, WorkerPool.QUEUE_CAPACITY });
         std.debug.print("  Max Request Body: {d} MB | Socket Timeout: {d}ms\n", .{ self.config.max_body_size / (1024 * 1024), self.config.socket_timeout_ms });
-        std.debug.print("  Architecture: Modular Layered Clean Enterprise\n", .{});
+        std.debug.print("  Architecture: Cross-Platform Layered Clean Enterprise\n", .{});
         std.debug.print("=======================================================\n\n", .{});
 
         // Initialize bounded worker pool
         const pool = try WorkerPool.init(self.allocator, self.config.worker_pool_size, self);
-        defer pool.deinit();
+        defer pool.drainAndDeinit(self, 5000);
 
-        while (true) {
-            var client_addr: sockaddr_in = undefined;
-            var client_addr_len: i32 = @sizeOf(sockaddr_in);
-            const client_socket = accept(server_socket, @ptrCast(&client_addr), &client_addr_len);
-            if (client_socket == INVALID_SOCKET) {
+        while (!NetOs.isShutdownRequested()) {
+            const client_socket = NetOs.acceptClient(server_socket) orelse {
+                if (NetOs.isShutdownRequested()) break;
                 continue;
-            }
+            };
 
             // Configure socket timeouts immediately to prevent Slowloris attacks
-            configureClientSocket(client_socket, self.config.socket_timeout_ms) catch {
-                _ = shutdown(client_socket, 1);
-                _ = closesocket(client_socket);
+            NetOs.configureClientSocket(client_socket, self.config.socket_timeout_ms) catch {
+                NetOs.shutdownAndClose(client_socket);
                 continue;
             };
 
@@ -258,10 +203,11 @@ pub const Server = struct {
                 const response: Response = .{ .socket = client_socket, .allocator = req_allocator };
                 response.serviceUnavailable("Server is under heavy load. Please retry shortly.") catch {};
                 arena.deinit();
-                _ = shutdown(client_socket, 1);
-                _ = closesocket(client_socket);
+                NetOs.shutdownAndClose(client_socket);
             }
         }
+
+        std.debug.print("\n[Server] Shutdown signal received. Draining in-flight requests and closing PostgreSQL connection...\n", .{});
     }
 
     /// Single entrypoint managing connection lifecycle with deterministic cleanup and metric recording.
@@ -279,8 +225,7 @@ pub const Server = struct {
         self.metrics.recordRequestComplete(start_time, status_code, total_req_bytes, bytes_sent, is_security_rejection);
         self.metrics.recordWorkerTaskCompleted();
 
-        _ = shutdown(client_socket, 1);
-        _ = closesocket(client_socket);
+        NetOs.shutdownAndClose(client_socket);
     }
 
     fn handleConnection(
@@ -301,7 +246,7 @@ pub const Server = struct {
         var content_length: usize = 0;
 
         while (total_read < buffer.len) {
-            const bytes_recv = recv(client_socket, buffer[total_read..].ptr, @intCast(buffer.len - total_read), 0);
+            const bytes_recv = NetOs.recv(client_socket, buffer[total_read..]);
             if (bytes_recv <= 0) break;
             total_read += @intCast(bytes_recv);
 
@@ -411,7 +356,7 @@ pub const Server = struct {
         }
 
         while (current_body_len < content_length) {
-            const bytes_recv = recv(client_socket, body_buf[current_body_len..].ptr, @intCast(content_length - current_body_len), 0);
+            const bytes_recv = NetOs.recv(client_socket, body_buf[current_body_len..]);
             if (bytes_recv <= 0) break;
             current_body_len += @intCast(bytes_recv);
             total_req_bytes.* += @intCast(bytes_recv);
@@ -425,11 +370,18 @@ pub const Server = struct {
 
         const path = if (std.mem.indexOf(u8, full_url, "?")) |q| full_url[0..q] else full_url;
 
-        const response: Response = .{
+        const req_id = try Tracing.resolveRequestId(req_allocator, raw_headers);
+
+        const is_head = std.mem.eql(u8, method, "HEAD");
+        const effective_method = if (is_head) "GET" else method;
+
+        var response: Response = .{
             .socket = client_socket,
             .allocator = req_allocator,
             .status_code_ptr = status_code,
             .bytes_sent_ptr = bytes_sent,
+            .request_id = req_id,
+            .suppress_body = is_head,
         };
 
         if (std.mem.eql(u8, method, "OPTIONS")) {
@@ -437,19 +389,39 @@ pub const Server = struct {
         }
 
         var request: Request = .{
-            .method = method,
+            .method = effective_method,
             .path = path,
             .raw_path = path,
             .full_url = full_url,
             .headers = raw_headers,
             .body = body_buf,
+            .request_id = req_id,
             .allocator = req_allocator,
         };
 
-        // Execute Middleware Chain (Authentication, Request Context)
+        // 1. Evaluate Application-Level Per-IP Rate Limiting
+        const rl = self.middleware.checkRateLimit(&request);
+        response.rate_limit = rl.limit;
+        response.rate_remaining = rl.remaining;
+        response.rate_reset_sec = rl.retry_after_sec;
+        if (!rl.allowed) {
+            is_security_rejection.* = true;
+            return try response.tooManyRequests(
+                "Rate limit exceeded for this endpoint tier. Please retry after the cooldown window.",
+                rl.retry_after_sec,
+                rl.limit,
+            );
+        }
+
+        // 2. Execute Middleware Chain (Authentication, Request Context)
         self.middleware.authenticate(&request);
 
-        // Dispatch via Router
-        try self.router.dispatch(&request, &response);
+        // 3. Dispatch via Router
+        self.router.dispatch(&request, &response) catch |err| {
+            if (err == error.DatabaseUnavailable) {
+                return try response.serviceUnavailable("Database unavailable: write operation rejected to guarantee durability.");
+            }
+            return err;
+        };
     }
 };

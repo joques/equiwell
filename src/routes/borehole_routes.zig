@@ -2,14 +2,40 @@ const std = @import("std");
 const BoreholeService = @import("../services/borehole_service.zig").BoreholeService;
 const Request = @import("../server/request.zig").Request;
 const Response = @import("../server/response.zig").Response;
+const Borehole = @import("../models/borehole.zig").Borehole;
 const BoreholeStatus = @import("../models/borehole.zig").BoreholeStatus;
 const PumpType = @import("../models/borehole.zig").PumpType;
 const Middleware = @import("../server/middleware.zig").Middleware;
 const Rbac = @import("../auth/rbac.zig").Rbac;
 const Validation = @import("../utils/validation.zig").Validation;
+const pagination_mod = @import("../utils/pagination.zig");
+const Pagination = pagination_mod.Pagination;
+const PageParams = pagination_mod.PageParams;
+
+fn compareBoreholes(params: PageParams, a: Borehole, b: Borehole) bool {
+    const sb = params.sort_by orelse "id";
+    const cmp: std.math.Order = if (std.mem.eql(u8, sb, "yield_lph"))
+        std.math.order(a.yield_lph, b.yield_lph)
+    else if (std.mem.eql(u8, sb, "depth_m"))
+        std.math.order(a.depth_m, b.depth_m)
+    else if (std.mem.eql(u8, sb, "name"))
+        std.mem.order(u8, a.name, b.name)
+    else if (std.mem.eql(u8, sb, "implemented_date"))
+        std.mem.order(u8, a.implemented_date, b.implemented_date)
+    else if (std.mem.eql(u8, sb, "status"))
+        std.mem.order(u8, a.status.toString(), b.status.toString())
+    else
+        std.mem.order(u8, a.id, b.id);
+
+    return if (params.order == .desc) cmp == .gt else cmp == .lt;
+}
 
 /// GET /boreholes
 pub fn handleGetBoreholes(service: *const BoreholeService, req: *const Request, res: *const Response) !void {
+    const page_params = Pagination.parse(req) catch {
+        return try res.badRequest("Invalid pagination or sorting parameters. Expected limit (1..500), offset (>=0), page (>=1), order (asc|desc).");
+    };
+
     const status_str = req.getQueryParam("status");
     const pump_str = req.getQueryParam("pump_type");
 
@@ -29,50 +55,37 @@ pub fn handleGetBoreholes(service: *const BoreholeService, req: *const Request, 
 
     const is_staff = if (req.user) |u| Rbac.isMaintenanceOrAdmin(u) else false;
 
-    const boreholes = try service.getBoreholes(res.allocator, status_filter, pump_filter, is_staff);
-    defer res.allocator.free(boreholes);
+    const raw_boreholes = try service.getBoreholes(res.allocator, status_filter, pump_filter, is_staff);
+    defer res.allocator.free(raw_boreholes);
+
+    var filtered: std.ArrayList(Borehole) = .empty;
+    defer filtered.deinit(res.allocator);
+
+    for (raw_boreholes) |b| {
+        if (page_params.search) |q| {
+            if (!Pagination.containsIgnoreCase(b.id, q) and
+                !Pagination.containsIgnoreCase(b.name, q) and
+                !Pagination.containsIgnoreCase(b.water_quality, q))
+            {
+                continue;
+            }
+        }
+        try filtered.append(res.allocator, b);
+    }
+
+    if (page_params.sort_by != null or page_params.order == .desc) {
+        std.mem.sort(Borehole, filtered.items, page_params, compareBoreholes);
+    }
+
+    const total_matching = filtered.items.len;
+    const paged_slice = Pagination.slicePage(Borehole, filtered.items, page_params);
 
     var buf: std.ArrayList(u8) = .empty;
     defer buf.deinit(res.allocator);
     try buf.appendSlice(res.allocator, "[");
-    for (boreholes, 0..) |b, i| {
+    for (paged_slice, 0..) |b, i| {
         if (i > 0) try buf.appendSlice(res.allocator, ",");
-        const item = try std.fmt.allocPrint(res.allocator,
-            "{{\"id\":\"{s}\",\"name\":\"{s}\",\"lat\":{d:.4},\"lng\":{d:.4},\"depth_m\":{d:.1},\"pump_type\":\"{s}\",\"yield_lph\":{d},\"status\":\"{s}\",\"water_quality\":\"{s}\",\"implemented_date\":\"{s}\",\"last_maintained\":\"{s}\",\"is_visible\":{s}}}",
-            .{
-                b.id,
-                b.name,
-                b.lat,
-                b.lng,
-                b.depth_m,
-                b.pump_type.toString(),
-                b.yield_lph,
-                b.status.toString(),
-                b.water_quality,
-                b.implemented_date,
-                b.last_maintained,
-                if (b.is_visible) "true" else "false",
-            }
-        );
-        defer res.allocator.free(item);
-        try buf.appendSlice(res.allocator, item);
-    }
-    try buf.appendSlice(res.allocator, "]");
-
-    try res.ok(buf.items);
-}
-
-/// GET /boreholes/{id}
-pub fn handleGetBoreholeById(service: *const BoreholeService, borehole_id: []const u8, req: *const Request, res: *const Response) !void {
-    _ = req;
-    if (!Validation.isValidString(borehole_id, 1, 50)) {
-        return try res.badRequest("Invalid borehole ID parameter.");
-    }
-    const b = service.getBoreholeById(borehole_id) orelse return try res.notFound("Borehole not found.");
-
-    const json = try std.fmt.allocPrint(res.allocator,
-        "{{\"id\":\"{s}\",\"name\":\"{s}\",\"lat\":{d:.4},\"lng\":{d:.4},\"depth_m\":{d:.1},\"pump_type\":\"{s}\",\"yield_lph\":{d},\"status\":\"{s}\",\"water_quality\":\"{s}\",\"implemented_date\":\"{s}\",\"last_maintained\":\"{s}\",\"is_visible\":{s},\"installed_by\":\"EquiWell Field Team\"}}",
-        .{
+        const item = try std.fmt.allocPrint(res.allocator, "{{\"id\":\"{s}\",\"name\":\"{s}\",\"lat\":{d:.4},\"lng\":{d:.4},\"depth_m\":{d:.1},\"pump_type\":\"{s}\",\"yield_lph\":{d},\"status\":\"{s}\",\"water_quality\":\"{s}\",\"implemented_date\":\"{s}\",\"last_maintained\":\"{s}\",\"is_visible\":{s}}}", .{
             b.id,
             b.name,
             b.lat,
@@ -85,8 +98,45 @@ pub fn handleGetBoreholeById(service: *const BoreholeService, borehole_id: []con
             b.implemented_date,
             b.last_maintained,
             if (b.is_visible) "true" else "false",
+        });
+        defer res.allocator.free(item);
+        try buf.appendSlice(res.allocator, item);
+    }
+    try buf.appendSlice(res.allocator, "]");
+
+    const final_body = try Pagination.formatResponse(res.allocator, buf.items, total_matching, page_params);
+    defer res.allocator.free(final_body);
+
+    try res.ok(final_body);
+}
+
+/// GET /boreholes/{id}
+pub fn handleGetBoreholeById(service: *const BoreholeService, borehole_id: []const u8, req: *const Request, res: *const Response) !void {
+    if (!Validation.isValidString(borehole_id, 1, 50)) {
+        return try res.badRequest("Invalid borehole ID parameter.");
+    }
+    const b = service.getBoreholeById(borehole_id) orelse return try res.notFound("Borehole not found.");
+    if (!b.is_visible) {
+        const is_staff = if (req.user) |u| Rbac.isMaintenanceOrAdmin(u) else false;
+        if (!is_staff) {
+            return try res.notFound("Borehole not found.");
         }
-    );
+    }
+
+    const json = try std.fmt.allocPrint(res.allocator, "{{\"id\":\"{s}\",\"name\":\"{s}\",\"lat\":{d:.4},\"lng\":{d:.4},\"depth_m\":{d:.1},\"pump_type\":\"{s}\",\"yield_lph\":{d},\"status\":\"{s}\",\"water_quality\":\"{s}\",\"implemented_date\":\"{s}\",\"last_maintained\":\"{s}\",\"is_visible\":{s},\"installed_by\":\"EquiWell Field Team\"}}", .{
+        b.id,
+        b.name,
+        b.lat,
+        b.lng,
+        b.depth_m,
+        b.pump_type.toString(),
+        b.yield_lph,
+        b.status.toString(),
+        b.water_quality,
+        b.implemented_date,
+        b.last_maintained,
+        if (b.is_visible) "true" else "false",
+    });
     defer res.allocator.free(json);
 
     try res.ok(json);
@@ -144,10 +194,7 @@ pub fn handleCreateBorehole(service: *const BoreholeService, req: *const Request
         parsed.value.implemented_date,
     );
 
-    const json = try std.fmt.allocPrint(res.allocator,
-        "{{\"message\":\"Borehole registered successfully.\",\"borehole_id\":\"{s}\",\"implemented_date\":\"{s}\"}}",
-        .{ result.borehole_id, result.implemented_date }
-    );
+    const json = try std.fmt.allocPrint(res.allocator, "{{\"message\":\"Borehole registered successfully.\",\"borehole_id\":\"{s}\",\"implemented_date\":\"{s}\"}}", .{ result.borehole_id, result.implemented_date });
     defer res.allocator.free(json);
 
     try res.created(json);
@@ -194,10 +241,7 @@ pub fn handleUpdateBorehole(service: *const BoreholeService, borehole_id: []cons
     }
 
     const imp_date = parsed.value.implemented_date orelse "2024-03-15";
-    const json = try std.fmt.allocPrint(res.allocator,
-        "{{\"message\":\"Borehole {s} updated successfully.\",\"implemented_date\":\"{s}\"}}",
-        .{ borehole_id, imp_date }
-    );
+    const json = try std.fmt.allocPrint(res.allocator, "{{\"message\":\"Borehole {s} updated successfully.\",\"implemented_date\":\"{s}\"}}", .{ borehole_id, imp_date });
     defer res.allocator.free(json);
 
     try res.ok(json);
@@ -236,10 +280,7 @@ pub fn handlePatchBorehole(service: *const BoreholeService, borehole_id: []const
         return try res.notFound("Borehole not found.");
     }
 
-    const json = try std.fmt.allocPrint(res.allocator,
-        "{{\"message\":\"Borehole {s} operational status patched.\"}}",
-        .{borehole_id}
-    );
+    const json = try std.fmt.allocPrint(res.allocator, "{{\"message\":\"Borehole {s} operational status patched.\"}}", .{borehole_id});
     defer res.allocator.free(json);
 
     try res.ok(json);
@@ -256,10 +297,7 @@ pub fn handleDeleteBorehole(service: *const BoreholeService, borehole_id: []cons
         return try res.notFound("Borehole not found.");
     }
 
-    const json = try std.fmt.allocPrint(res.allocator,
-        "{{\"message\":\"Borehole {s} successfully removed from the system.\"}}",
-        .{borehole_id}
-    );
+    const json = try std.fmt.allocPrint(res.allocator, "{{\"message\":\"Borehole {s} successfully removed from the system.\"}}", .{borehole_id});
     defer res.allocator.free(json);
 
     try res.ok(json);

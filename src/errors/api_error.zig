@@ -60,15 +60,9 @@ pub const ErrorResponse = struct {
     /// Serializes error descriptor to clean JSON string format.
     pub fn toJson(self: ErrorResponse, allocator: std.mem.Allocator) ![]const u8 {
         if (self.request_id) |rid| {
-            return std.fmt.allocPrint(allocator,
-                "{{\"error\":{{\"code\":\"{s}\",\"message\":\"{s}\",\"request_id\":\"{s}\"}}}}",
-                .{ self.code, self.message, rid }
-            );
+            return std.fmt.allocPrint(allocator, "{{\"error\":{{\"code\":\"{s}\",\"message\":\"{s}\",\"request_id\":\"{s}\"}}}}", .{ self.code, self.message, rid });
         } else {
-            return std.fmt.allocPrint(allocator,
-                "{{\"error\":{{\"code\":\"{s}\",\"message\":\"{s}\"}}}}",
-                .{ self.code, self.message }
-            );
+            return std.fmt.allocPrint(allocator, "{{\"error\":{{\"code\":\"{s}\",\"message\":\"{s}\"}}}}", .{ self.code, self.message });
         }
     }
 };

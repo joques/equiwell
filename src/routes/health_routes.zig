@@ -54,10 +54,7 @@ pub fn handleCreateLabTest(service: *const HealthService, borehole_id: []const u
         return try res.internalError("Failed to record lab test.");
     };
 
-    const json = try std.fmt.allocPrint(res.allocator,
-        "{{\"message\":\"Water quality certificate recorded successfully.\",\"test_id\":\"{s}\",\"borehole_id\":\"{s}\"}}",
-        .{ result.test_id, result.borehole_id }
-    );
+    const json = try std.fmt.allocPrint(res.allocator, "{{\"message\":\"Water quality certificate recorded successfully.\",\"test_id\":\"{s}\",\"borehole_id\":\"{s}\"}}", .{ result.test_id, result.borehole_id });
     defer res.allocator.free(json);
 
     try res.created(json);
@@ -84,19 +81,16 @@ pub fn handleGetLabTests(service: *const HealthService, borehole_id: []const u8,
     try buf.appendSlice(res.allocator, "[");
     for (tests, 0..) |t, i| {
         if (i > 0) try buf.appendSlice(res.allocator, ",");
-        const item = try std.fmt.allocPrint(res.allocator,
-            "{{\"id\":\"{s}\",\"borehole_id\":\"{s}\",\"inspector_id\":\"{s}\",\"test_date\":\"{s}\",\"e_coli_detected\":{s},\"arsenic_mg_l\":{d:.4},\"fluoride_mg_l\":{d:.2},\"is_safe_for_consumption\":{s}}}",
-            .{
-                t.id,
-                t.borehole_id,
-                t.inspector_id,
-                t.test_date,
-                if (t.e_coli_detected) "true" else "false",
-                t.arsenic_mg_l,
-                t.fluoride_mg_l,
-                if (t.is_safe_for_consumption) "true" else "false",
-            }
-        );
+        const item = try std.fmt.allocPrint(res.allocator, "{{\"id\":\"{s}\",\"borehole_id\":\"{s}\",\"inspector_id\":\"{s}\",\"test_date\":\"{s}\",\"e_coli_detected\":{s},\"arsenic_mg_l\":{d:.4},\"fluoride_mg_l\":{d:.2},\"is_safe_for_consumption\":{s}}}", .{
+            t.id,
+            t.borehole_id,
+            t.inspector_id,
+            t.test_date,
+            if (t.e_coli_detected) "true" else "false",
+            t.arsenic_mg_l,
+            t.fluoride_mg_l,
+            if (t.is_safe_for_consumption) "true" else "false",
+        });
         defer res.allocator.free(item);
         try buf.appendSlice(res.allocator, item);
     }
@@ -120,10 +114,7 @@ pub fn handleGetUsageQuota(service: *const HealthService, borehole_id: []const u
         return try res.internalError("Failed to retrieve usage quota.");
     };
 
-    const json = try std.fmt.allocPrint(res.allocator,
-        "{{\"borehole_id\":\"{s}\",\"monthly_quota_liters\":{d},\"current_usage_liters\":{d},\"status\":\"{s}\",\"billing_period\":\"{s}\"}}",
-        .{ quota.borehole_id, quota.monthly_quota_liters, quota.current_usage_liters, quota.status, quota.billing_period }
-    );
+    const json = try std.fmt.allocPrint(res.allocator, "{{\"borehole_id\":\"{s}\",\"monthly_quota_liters\":{d},\"current_usage_liters\":{d},\"status\":\"{s}\",\"billing_period\":\"{s}\"}}", .{ quota.borehole_id, quota.monthly_quota_liters, quota.current_usage_liters, quota.status, quota.billing_period });
     defer res.allocator.free(json);
 
     try res.ok(json);

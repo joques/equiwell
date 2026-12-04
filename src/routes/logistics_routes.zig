@@ -21,10 +21,7 @@ pub fn handleGetBoreholeLogistics(service: *const LogisticsService, borehole_id:
         return try res.internalError("Failed to retrieve logistics profile.");
     };
 
-    const json = try std.fmt.allocPrint(res.allocator,
-        "{{\"borehole_id\":\"{s}\",\"borehole_name\":\"{s}\",\"coordinates\":{{\"lat\":{d:.4},\"lng\":{d:.4}}},\"terrain_difficulty\":\"{s}\",\"vehicle_requirement\":\"{s}\",\"seasonal_warning\":\"{s}\",\"nearest_fuel_depot_km\":{d:.1}}}",
-        .{ log.borehole_id, log.borehole_name, log.lat, log.lng, log.terrain_difficulty, log.vehicle_requirement, log.seasonal_warning, log.nearest_fuel_depot_km }
-    );
+    const json = try std.fmt.allocPrint(res.allocator, "{{\"borehole_id\":\"{s}\",\"borehole_name\":\"{s}\",\"coordinates\":{{\"lat\":{d:.4},\"lng\":{d:.4}}},\"terrain_difficulty\":\"{s}\",\"vehicle_requirement\":\"{s}\",\"seasonal_warning\":\"{s}\",\"nearest_fuel_depot_km\":{d:.1}}}", .{ log.borehole_id, log.borehole_name, log.lat, log.lng, log.terrain_difficulty, log.vehicle_requirement, log.seasonal_warning, log.nearest_fuel_depot_km });
     defer res.allocator.free(json);
 
     try res.ok(json);
@@ -61,10 +58,7 @@ pub fn handleCalculateRoute(service: *const LogisticsService, req: *const Reques
         return try res.internalError("Failed to calculate route.");
     };
 
-    const json = try std.fmt.allocPrint(res.allocator,
-        "{{\"origin\":{{\"lat\":{d:.4},\"lng\":{d:.4}}},\"destination\":{{\"lat\":{d:.4},\"lng\":{d:.4}}},\"distance_km\":{d:.1},\"estimated_time_mins\":{d},\"riverbed_crossings\":{d},\"road_type\":\"{s}\",\"safe_during_rain\":{s}}}",
-        .{ r.origin_lat, r.origin_lng, r.dest_lat, r.dest_lng, r.distance_km, r.estimated_time_mins, r.riverbed_crossings, r.road_type, if (r.safe_during_rain) "true" else "false" }
-    );
+    const json = try std.fmt.allocPrint(res.allocator, "{{\"origin\":{{\"lat\":{d:.4},\"lng\":{d:.4}}},\"destination\":{{\"lat\":{d:.4},\"lng\":{d:.4}}},\"distance_km\":{d:.1},\"estimated_time_mins\":{d},\"riverbed_crossings\":{d},\"road_type\":\"{s}\",\"safe_during_rain\":{s}}}", .{ r.origin_lat, r.origin_lng, r.dest_lat, r.dest_lng, r.distance_km, r.estimated_time_mins, r.riverbed_crossings, r.road_type, if (r.safe_during_rain) "true" else "false" });
     defer res.allocator.free(json);
 
     try res.ok(json);
@@ -96,10 +90,7 @@ pub fn handleGoogleMapsDirections(service: *const LogisticsService, req: *const 
 
     const dir = try service.getDirections(res.allocator, parsed.value.origin_lat, parsed.value.origin_lng, parsed.value.destination_lat, parsed.value.destination_lng);
 
-    const json = try std.fmt.allocPrint(res.allocator,
-        "{{\"route_status\":\"{s}\",\"origin\":{{\"lat\":{d:.4},\"lng\":{d:.4}}},\"destination\":{{\"lat\":{d:.4},\"lng\":{d:.4}}},\"distance_km\":{d:.1},\"duration_formatted\":\"{s}\",\"google_maps_url\":\"{s}\",\"steps\":[{{\"instruction\":\"Head northwest on C43 toward Opuwo\",\"distance\":\"12.4 km\"}},{{\"instruction\":\"Turn left onto D3704 gravel track\",\"distance\":\"22.8 km\"}},{{\"instruction\":\"Turn right toward target borehole site\",\"distance\":\"6.4 km\"}}],\"encoded_polyline\":\"{s}\"}}",
-        .{ dir.route_status, dir.origin_lat, dir.origin_lng, dir.destination_lat, dir.destination_lng, dir.distance_km, dir.duration_formatted, dir.google_maps_url, dir.encoded_polyline }
-    );
+    const json = try std.fmt.allocPrint(res.allocator, "{{\"route_status\":\"{s}\",\"origin\":{{\"lat\":{d:.4},\"lng\":{d:.4}}},\"destination\":{{\"lat\":{d:.4},\"lng\":{d:.4}}},\"distance_km\":{d:.1},\"duration_formatted\":\"{s}\",\"google_maps_url\":\"{s}\",\"steps\":[{{\"instruction\":\"Head northwest on C43 toward Opuwo\",\"distance\":\"12.4 km\"}},{{\"instruction\":\"Turn left onto D3704 gravel track\",\"distance\":\"22.8 km\"}},{{\"instruction\":\"Turn right toward target borehole site\",\"distance\":\"6.4 km\"}}],\"encoded_polyline\":\"{s}\"}}", .{ dir.route_status, dir.origin_lat, dir.origin_lng, dir.destination_lat, dir.destination_lng, dir.distance_km, dir.duration_formatted, dir.google_maps_url, dir.encoded_polyline });
     defer res.allocator.free(json);
 
     try res.ok(json);

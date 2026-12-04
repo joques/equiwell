@@ -11,6 +11,7 @@ const CommunityService = @import("../services/community_service.zig").CommunityS
 const LogisticsService = @import("../services/logistics_service.zig").LogisticsService;
 const AiService = @import("../services/ai_service.zig").AiService;
 const Metrics = @import("../observability/metrics.zig").Metrics;
+const NetOs = @import("net_os.zig").NetOs;
 
 // Route Handlers
 const dashboard_routes = @import("../routes/dashboard_routes.zig");
@@ -83,9 +84,45 @@ pub const Router = struct {
             return try res.ok("{\"status\":\"UP\",\"checks\":{\"service\":\"equiwell-api\",\"uptime\":\"OK\"}}");
         }
         if (std.mem.eql(u8, method, "GET") and std.mem.eql(u8, path, "/health/ready")) {
-            return try res.ok("{\"status\":\"READY\",\"database\":\"connected\",\"version\":\"1.0.0\"}");
+            if (NetOs.isShutdownRequested()) {
+                return try res.serviceUnavailable("Server is shutting down and draining connections.");
+            }
+            if (self.ai_service.db.isDegradedReadOnly()) {
+                return try res.serviceUnavailable("Database unavailable: running in degraded read-only fallback mode.");
+            }
+            return try res.ok("{\"status\":\"READY\",\"database\":\"connected\",\"durable\":true,\"version\":\"1.0.0\"}");
         }
-        if (std.mem.eql(u8, method, "GET") and (std.mem.eql(u8, path, "/metrics") or std.mem.eql(u8, req.path, "/metrics") or std.mem.eql(u8, req.path, "/api/v1/metrics"))) {
+
+        // Enforce strict Database Fallback Safety: reject state-mutating writes when PostgreSQL is offline
+        if (self.ai_service.db.isDegradedReadOnly()) {
+            const is_mutating_write = (std.mem.eql(u8, method, "PUT") or
+                std.mem.eql(u8, method, "PATCH") or
+                std.mem.eql(u8, method, "DELETE") or
+                (std.mem.eql(u8, method, "POST") and (std.mem.eql(u8, path, "/users/register") or
+                    std.mem.eql(u8, path, "/boreholes") or
+                    std.mem.startsWith(u8, path, "/boreholes/") or
+                    std.mem.eql(u8, path, "/community-requests") or
+                    std.mem.eql(u8, path, "/suggestions/generate") or
+                    std.mem.eql(u8, path, "/ai/training-data/borehole-logs") or
+                    std.mem.eql(u8, path, "/ai/training-data/yield-maps") or
+                    std.mem.eql(u8, path, "/callbacks/ai/siting-complete"))));
+            if (is_mutating_write) {
+                return try res.serviceUnavailable("Database unavailable: write operations are disabled in degraded read-only fallback mode to prevent non-durable data loss.");
+            }
+        }
+        if (std.mem.eql(u8, method, "GET") and (std.mem.eql(u8, path, "/metrics") or std.mem.eql(u8, path, "/metrics/prometheus") or std.mem.eql(u8, req.path, "/metrics") or std.mem.eql(u8, req.path, "/api/v1/metrics"))) {
+            const fmt_param = req.getQueryParam("format");
+            const wants_prom = std.mem.eql(u8, path, "/metrics/prometheus") or
+                (if (fmt_param) |f| (std.ascii.eqlIgnoreCase(f, "prometheus") or std.ascii.eqlIgnoreCase(f, "openmetrics")) else false) or
+                (std.mem.indexOf(u8, req.headers, "text/plain") != null) or
+                (std.mem.indexOf(u8, req.headers, "application/openmetrics-text") != null);
+
+            if (wants_prom) {
+                const prom_text = try self.metrics.formatPrometheus(res.allocator);
+                defer res.allocator.free(prom_text);
+                return try res.sendRaw(200, "OK", "text/plain; version=0.0.4; charset=utf-8", prom_text);
+            }
+
             const json = try self.metrics.formatJson(res.allocator);
             defer res.allocator.free(json);
             return try res.ok(json);

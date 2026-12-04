@@ -6,6 +6,24 @@ const Response = @import("../server/response.zig").Response;
 const Middleware = @import("../server/middleware.zig").Middleware;
 const Rbac = @import("../auth/rbac.zig").Rbac;
 const Validation = @import("../utils/validation.zig").Validation;
+const MaintenanceAlert = @import("../models/telemetry.zig").MaintenanceAlert;
+const pagination_mod = @import("../utils/pagination.zig");
+const Pagination = pagination_mod.Pagination;
+const PageParams = pagination_mod.PageParams;
+
+fn compareAlerts(params: PageParams, a: MaintenanceAlert, b: MaintenanceAlert) bool {
+    const sb = params.sort_by orelse "reported_at";
+    const cmp: std.math.Order = if (std.mem.eql(u8, sb, "borehole_id"))
+        std.mem.order(u8, a.borehole_id, b.borehole_id)
+    else if (std.mem.eql(u8, sb, "borehole_name"))
+        std.mem.order(u8, a.borehole_name, b.borehole_name)
+    else if (std.mem.eql(u8, sb, "urgency"))
+        std.mem.order(u8, a.urgency, b.urgency)
+    else
+        std.mem.order(u8, a.reported_at, b.reported_at);
+
+    return if (params.order == .desc) cmp == .gt else cmp == .lt;
+}
 
 /// POST /boreholes/{id}/telemetry
 pub fn handleIngestTelemetry(service: *const TelemetryService, borehole_id: []const u8, req: *const Request, res: *const Response) !void {
@@ -52,10 +70,7 @@ pub fn handleIngestTelemetry(service: *const TelemetryService, borehole_id: []co
         return try res.internalError("Failed to ingest telemetry.");
     };
 
-    const json = try std.fmt.allocPrint(res.allocator,
-        "{{\"message\":\"IoT sensor telemetry ingested successfully.\",\"telemetry_id\":\"{s}\",\"borehole_id\":\"{s}\"}}",
-        .{ result.telemetry_id, result.borehole_id }
-    );
+    const json = try std.fmt.allocPrint(res.allocator, "{{\"message\":\"IoT sensor telemetry ingested successfully.\",\"telemetry_id\":\"{s}\",\"borehole_id\":\"{s}\"}}", .{ result.telemetry_id, result.borehole_id });
     defer res.allocator.free(json);
 
     try res.created(json);
@@ -68,24 +83,59 @@ pub fn handleGetMaintenanceAlerts(service: *const MaintenanceService, req: *cons
         return try res.forbidden("Only Maintenance Crew or Admins can view maintenance alerts.");
     }
 
-    const alerts = try service.listAlerts(res.allocator);
-    defer res.allocator.free(alerts);
+    const page_params = Pagination.parse(req) catch {
+        return try res.badRequest("Invalid pagination or sorting parameters. Expected limit (1..500), offset (>=0), page (>=1), order (asc|desc).");
+    };
+
+    const urgency_filter = req.getQueryParam("urgency");
+    const status_filter = req.getQueryParam("status");
+
+    const raw_alerts = try service.listAlerts(res.allocator);
+    defer res.allocator.free(raw_alerts);
+
+    var filtered: std.ArrayList(MaintenanceAlert) = .empty;
+    defer filtered.deinit(res.allocator);
+
+    for (raw_alerts) |a| {
+        if (urgency_filter) |uf| {
+            if (!std.ascii.eqlIgnoreCase(a.urgency, uf)) continue;
+        }
+        if (status_filter) |sf| {
+            if (!std.ascii.eqlIgnoreCase(a.status, sf)) continue;
+        }
+        if (page_params.search) |q| {
+            if (!Pagination.containsIgnoreCase(a.borehole_id, q) and
+                !Pagination.containsIgnoreCase(a.borehole_name, q) and
+                !Pagination.containsIgnoreCase(a.issue, q))
+            {
+                continue;
+            }
+        }
+        try filtered.append(res.allocator, a);
+    }
+
+    if (page_params.sort_by != null or page_params.order == .desc) {
+        std.mem.sort(MaintenanceAlert, filtered.items, page_params, compareAlerts);
+    }
+
+    const total_matching = filtered.items.len;
+    const paged_slice = Pagination.slicePage(MaintenanceAlert, filtered.items, page_params);
 
     var buf: std.ArrayList(u8) = .empty;
     defer buf.deinit(res.allocator);
     try buf.appendSlice(res.allocator, "[");
-    for (alerts, 0..) |a, i| {
+    for (paged_slice, 0..) |a, i| {
         if (i > 0) try buf.appendSlice(res.allocator, ",");
-        const item = try std.fmt.allocPrint(res.allocator,
-            "{{\"borehole_id\":\"{s}\",\"borehole_name\":\"{s}\",\"status\":\"{s}\",\"issue\":\"{s}\",\"reported_at\":\"{s}\",\"urgency\":\"{s}\"}}",
-            .{ a.borehole_id, a.borehole_name, a.status, a.issue, a.reported_at, a.urgency }
-        );
+        const item = try std.fmt.allocPrint(res.allocator, "{{\"borehole_id\":\"{s}\",\"borehole_name\":\"{s}\",\"status\":\"{s}\",\"issue\":\"{s}\",\"reported_at\":\"{s}\",\"urgency\":\"{s}\"}}", .{ a.borehole_id, a.borehole_name, a.status, a.issue, a.reported_at, a.urgency });
         defer res.allocator.free(item);
         try buf.appendSlice(res.allocator, item);
     }
     try buf.appendSlice(res.allocator, "]");
 
-    try res.ok(buf.items);
+    const final_body = try Pagination.formatResponse(res.allocator, buf.items, total_matching, page_params);
+    defer res.allocator.free(final_body);
+
+    try res.ok(final_body);
 }
 
 /// GET /boreholes/{id}/history

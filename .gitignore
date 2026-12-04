@@ -1,8 +1,18 @@
 # Zig build artifacts
 zig-out/
+zig-out-linux/
 .zig-cache/
 *.exe
 *.pdb
+
+# Environment secrets, private keys & local database dumps
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*backup*.sql
+*dump*.sql
 
 # Python artifacts
 __pycache__/

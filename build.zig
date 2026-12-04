@@ -68,8 +68,26 @@ pub fn build(b: *std.Build) void {
             },
         }),
     });
-    exe.root_module.linkSystemLibrary("ws2_32", .{});
+    exe.root_module.link_libc = true;
+    mod.link_libc = true;
 
+    if (target.result.os.tag == .windows) {
+        exe.root_module.linkSystemLibrary("ws2_32", .{});
+        mod.linkSystemLibrary("ws2_32", .{});
+        exe.root_module.linkSystemLibrary("bcrypt", .{});
+        mod.linkSystemLibrary("bcrypt", .{});
+
+        // PostgreSQL 18 C client bindings (libpq) on Windows
+        const pg_include = "C:/Program Files/PostgreSQL/18/include";
+        const pg_lib = "C:/Program Files/PostgreSQL/18/lib";
+        exe.root_module.addIncludePath(.{ .cwd_relative = pg_include });
+        exe.root_module.addLibraryPath(.{ .cwd_relative = pg_lib });
+        exe.root_module.linkSystemLibrary("libpq", .{});
+
+        mod.addIncludePath(.{ .cwd_relative = pg_include });
+        mod.addLibraryPath(.{ .cwd_relative = pg_lib });
+        mod.linkSystemLibrary("libpq", .{});
+    }
 
     // This declares intent for the executable to be installed into the
     // install prefix when running `zig build` (i.e. when executing the default

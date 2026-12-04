@@ -43,10 +43,7 @@ pub fn handleGenerateSuggestion(service: *const AiService, req: *const Request, 
 
     const sug = try service.generateSuggestion(res.allocator, parsed.value.target_area);
 
-    const json = try std.fmt.allocPrint(res.allocator,
-        "{{\"suggestion_id\":\"{s}\",\"status\":\"{s}\",\"recommended_coordinates\":{{\"lat\":{d:.4},\"lng\":{d:.4}}},\"confidence_score\":{d},\"justification\":\"{s}\"}}",
-        .{ sug.id, sug.status, sug.recommended_lat, sug.recommended_lng, sug.confidence_score, sug.justification }
-    );
+    const json = try std.fmt.allocPrint(res.allocator, "{{\"suggestion_id\":\"{s}\",\"status\":\"{s}\",\"recommended_coordinates\":{{\"lat\":{d:.4},\"lng\":{d:.4}}},\"confidence_score\":{d},\"justification\":\"{s}\"}}", .{ sug.id, sug.status, sug.recommended_lat, sug.recommended_lng, sug.confidence_score, sug.justification });
     defer res.allocator.free(json);
 
     try res.created(json);
@@ -60,10 +57,7 @@ pub fn handleGetSuggestionById(service: *const AiService, suggestion_id: []const
     }
     const sug = service.getSuggestionById(suggestion_id) orelse return try res.notFound("Siting suggestion not found.");
 
-    const json = try std.fmt.allocPrint(res.allocator,
-        "{{\"id\":\"{s}\",\"target_area\":\"{s}\",\"status\":\"{s}\",\"recommended_lat\":{d:.4},\"recommended_lng\":{d:.4},\"confidence_score\":{d},\"justification\":\"{s}\",\"created_at\":\"{s}\"}}",
-        .{ sug.id, sug.target_area, sug.status, sug.recommended_lat, sug.recommended_lng, sug.confidence_score, sug.justification, sug.created_at }
-    );
+    const json = try std.fmt.allocPrint(res.allocator, "{{\"id\":\"{s}\",\"target_area\":\"{s}\",\"status\":\"{s}\",\"recommended_lat\":{d:.4},\"recommended_lng\":{d:.4},\"confidence_score\":{d},\"justification\":\"{s}\",\"created_at\":\"{s}\"}}", .{ sug.id, sug.target_area, sug.status, sug.recommended_lat, sug.recommended_lng, sug.confidence_score, sug.justification, sug.created_at });
     defer res.allocator.free(json);
 
     try res.ok(json);
@@ -94,10 +88,7 @@ pub fn handlePredictYield(service: *const AiService, req: *const Request, res: *
 
     const inf = service.predictYield(parsed.value.latitude, parsed.value.longitude, parsed.value.target_aquifer_depth_m);
 
-    const json = try std.fmt.allocPrint(res.allocator,
-        "{{\"model_version\":\"hydro-yield-v1.4\",\"location\":{{\"lat\":{d:.6},\"lng\":{d:.6}}},\"predicted_yield_lph\":{d},\"expected_water_strike_depth_m\":{d:.1},\"static_water_level_m\":{d:.1},\"geological_formation\":\"{s}\",\"confidence_score\":{d:.2},\"inference_timestamp\":\"2026-08-19T12:00:00Z\"}}",
-        .{ parsed.value.latitude, parsed.value.longitude, inf.predicted_yield_lph, inf.expected_water_strike_depth_m, inf.static_water_level_m, inf.geological_formation, inf.confidence_score }
-    );
+    const json = try std.fmt.allocPrint(res.allocator, "{{\"model_version\":\"hydro-yield-v1.4\",\"location\":{{\"lat\":{d:.6},\"lng\":{d:.6}}},\"predicted_yield_lph\":{d},\"expected_water_strike_depth_m\":{d:.1},\"static_water_level_m\":{d:.1},\"geological_formation\":\"{s}\",\"confidence_score\":{d:.2},\"inference_timestamp\":\"2026-08-19T12:00:00Z\"}}", .{ parsed.value.latitude, parsed.value.longitude, inf.predicted_yield_lph, inf.expected_water_strike_depth_m, inf.static_water_level_m, inf.geological_formation, inf.confidence_score });
     defer res.allocator.free(json);
 
     try res.ok(json);
@@ -131,10 +122,7 @@ pub fn handleAquiferDepletionRisk(service: *const AiService, req: *const Request
 
     const sim = service.simulateDepletion(parsed.value.planned_daily_extraction_liters, parsed.value.simulation_horizon_years);
 
-    const json = try std.fmt.allocPrint(res.allocator,
-        "{{\"simulation_horizon_years\":{d},\"projected_daily_extraction_liters\":{d},\"sustainability_status\":\"{s}\",\"depletion_risk_level\":\"{s}\",\"estimated_annual_drawdown_m\":{d:.2},\"recharge_replenishment_rate\":\"{s}\"}}",
-        .{ parsed.value.simulation_horizon_years, parsed.value.planned_daily_extraction_liters, sim.sustainability_status, sim.depletion_risk_level, sim.estimated_annual_drawdown_m, sim.recharge_replenishment_rate }
-    );
+    const json = try std.fmt.allocPrint(res.allocator, "{{\"simulation_horizon_years\":{d},\"projected_daily_extraction_liters\":{d},\"sustainability_status\":\"{s}\",\"depletion_risk_level\":\"{s}\",\"estimated_annual_drawdown_m\":{d:.2},\"recharge_replenishment_rate\":\"{s}\"}}", .{ parsed.value.simulation_horizon_years, parsed.value.planned_daily_extraction_liters, sim.sustainability_status, sim.depletion_risk_level, sim.estimated_annual_drawdown_m, sim.recharge_replenishment_rate });
     defer res.allocator.free(json);
 
     try res.ok(json);
@@ -168,10 +156,7 @@ pub fn handleAsyncSitingTask(service: *const AiService, req: *const Request, res
 
     const task = service.dispatchAsyncTask(parsed.value.target_area);
 
-    const json = try std.fmt.allocPrint(res.allocator,
-        "{{\"task_id\":\"{s}\",\"status\":\"{s}\",\"estimated_duration_seconds\":45,\"message\":\"Spatial multi-criteria optimization dispatched to AI compute cluster.\"}}",
-        .{ task.task_id, task.status }
-    );
+    const json = try std.fmt.allocPrint(res.allocator, "{{\"task_id\":\"{s}\",\"status\":\"{s}\",\"estimated_duration_seconds\":45,\"message\":\"Spatial multi-criteria optimization dispatched to AI compute cluster.\"}}", .{ task.task_id, task.status });
     defer res.allocator.free(json);
 
     try res.accepted(json);
@@ -179,16 +164,16 @@ pub fn handleAsyncSitingTask(service: *const AiService, req: *const Request, res
 
 /// GET /tasks/{id} or /api/v1/tasks/{id}
 pub fn handleGetTaskStatus(service: *const AiService, task_id: []const u8, req: *const Request, res: *const Response) !void {
-    _ = req;
+    if (!try Middleware.requireAuth(req, res)) return;
+    if (!Rbac.isNonViewer(req.user.?)) {
+        return try res.forbidden("Read-only viewers cannot inspect async AI siting tasks.");
+    }
     if (!Validation.isValidString(task_id, 1, 100)) {
         return try res.badRequest("Invalid task ID parameter.");
     }
     const task = service.getTaskStatus(task_id);
 
-    const json = try std.fmt.allocPrint(res.allocator,
-        "{{\"task_id\":\"{s}\",\"status\":\"{s}\",\"target_area\":\"{s}\",\"created_at\":\"{s}\"}}",
-        .{ task.task_id, task.status, task.target_area, task.created_at }
-    );
+    const json = try std.fmt.allocPrint(res.allocator, "{{\"task_id\":\"{s}\",\"status\":\"{s}\",\"target_area\":\"{s}\",\"created_at\":\"{s}\"}}", .{ task.task_id, task.status, task.target_area, task.created_at });
     defer res.allocator.free(json);
 
     try res.ok(json);
@@ -252,10 +237,7 @@ pub fn handleIngestDrillingLogs(service: *const AiService, req: *const Request, 
         parsed.value.static_water_level_m,
     );
 
-    const json = try std.fmt.allocPrint(res.allocator,
-        "{{\"message\":\"Field drilling log ingested into AI training database.\",\"log_id\":\"{s}\",\"borehole_code\":\"{s}\"}}",
-        .{ result.log_id, result.borehole_code }
-    );
+    const json = try std.fmt.allocPrint(res.allocator, "{{\"message\":\"Field drilling log ingested into AI training database.\",\"log_id\":\"{s}\",\"borehole_code\":\"{s}\"}}", .{ result.log_id, result.borehole_code });
     defer res.allocator.free(json);
 
     try res.created(json);
@@ -301,10 +283,7 @@ pub fn handleTerrainFeasibility(service: *const AiService, req: *const Request, 
 
     const assessment = service.evaluateTerrain(parsed.value.vehicle_type);
 
-    const json = try std.fmt.allocPrint(res.allocator,
-        "{{\"target_coordinates\":{{\"lat\":-18.2341,\"lng\":13.8821}},\"vehicle_profile\":\"{s}\",\"is_feasible\":{s},\"max_slope_gradient_degrees\":{d:.1},\"sand_entrapment_risk\":\"{s}\",\"recommended_route_advisory\":\"{s}\"}}",
-        .{ parsed.value.vehicle_type, if (assessment.is_feasible) "true" else "false", assessment.max_slope_gradient_degrees, assessment.sand_entrapment_risk, assessment.recommended_route_advisory }
-    );
+    const json = try std.fmt.allocPrint(res.allocator, "{{\"target_coordinates\":{{\"lat\":-18.2341,\"lng\":13.8821}},\"vehicle_profile\":\"{s}\",\"is_feasible\":{s},\"max_slope_gradient_degrees\":{d:.1},\"sand_entrapment_risk\":\"{s}\",\"recommended_route_advisory\":\"{s}\"}}", .{ parsed.value.vehicle_type, if (assessment.is_feasible) "true" else "false", assessment.max_slope_gradient_degrees, assessment.sand_entrapment_risk, assessment.recommended_route_advisory });
     defer res.allocator.free(json);
 
     try res.ok(json);

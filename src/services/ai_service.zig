@@ -41,6 +41,23 @@ pub const AiService = struct {
             .created_at = try self.db.allocator.dupe(u8, "2026-09-23T12:00:00Z"),
         };
 
+        try self.db.ensureWritable();
+        if (self.db.pg) |pg| {
+            var lat_buf: [32]u8 = undefined;
+            var lng_buf: [32]u8 = undefined;
+            var conf_buf: [16]u8 = undefined;
+            const lat_str = std.fmt.bufPrint(&lat_buf, "{d:.4}", .{sug.recommended_lat}) catch "-18.1500";
+            const lng_str = std.fmt.bufPrint(&lng_buf, "{d:.4}", .{sug.recommended_lng}) catch "13.7200";
+            const conf_str = std.fmt.bufPrint(&conf_buf, "{d}", .{sug.confidence_score}) catch "91";
+
+            var res = pg.execParamsSlice(
+                "INSERT INTO siting_suggestions (id, target_area, status, recommended_lat, recommended_lng, confidence_score, justification, created_at) VALUES ($1, $2, $3, $4::float8, $5::float8, $6::int2, $7, $8::timestamptz) ON CONFLICT (id) DO NOTHING;",
+                &.{ sug.id, sug.target_area, sug.status, lat_str, lng_str, conf_str, sug.justification, sug.created_at },
+            );
+            defer res.deinit();
+            if (!res.isOk()) return error.DatabaseUnavailable;
+        }
+
         try self.db.siting_suggestions.append(self.db.allocator, sug);
         return sug;
     }
@@ -102,6 +119,30 @@ pub const AiService = struct {
             .static_water_level_m = static_level,
             .created_at = try self.db.allocator.dupe(u8, "2026-09-23T12:00:00Z"),
         };
+
+        try self.db.ensureWritable();
+        if (self.db.pg) |pg| {
+            var lat_buf: [32]u8 = undefined;
+            var lng_buf: [32]u8 = undefined;
+            var td_buf: [32]u8 = undefined;
+            var sd_buf: [32]u8 = undefined;
+            var yld_buf: [32]u8 = undefined;
+            var sl_buf: [32]u8 = undefined;
+
+            const lat_str = std.fmt.bufPrint(&lat_buf, "{d:.4}", .{log.lat}) catch "0.0";
+            const lng_str = std.fmt.bufPrint(&lng_buf, "{d:.4}", .{log.lng}) catch "0.0";
+            const td_str = std.fmt.bufPrint(&td_buf, "{d:.2}", .{log.total_depth_m}) catch "0.0";
+            const sd_str = std.fmt.bufPrint(&sd_buf, "{d:.2}", .{log.water_strike_depth_m}) catch "0.0";
+            const yld_str = std.fmt.bufPrint(&yld_buf, "{d}", .{log.tested_yield_lph}) catch "0";
+            const sl_str = std.fmt.bufPrint(&sl_buf, "{d:.2}", .{log.static_water_level_m}) catch "0.0";
+
+            var res = pg.execParamsSlice(
+                "INSERT INTO drilling_logs (id, borehole_code, lat, lng, total_depth_m, water_strike_depth_m, tested_yield_lph, static_water_level_m, created_at) VALUES ($1, $2, $3::float8, $4::float8, $5::float8, $6::float8, $7::int4, $8::float8, $9::timestamptz) ON CONFLICT (id) DO NOTHING;",
+                &.{ log.id, log.borehole_code, lat_str, lng_str, td_str, sd_str, yld_str, sl_str, log.created_at },
+            );
+            defer res.deinit();
+            if (!res.isOk()) return error.DatabaseUnavailable;
+        }
 
         try self.db.drilling_logs.append(self.db.allocator, log);
         return .{ .log_id = id, .borehole_code = borehole_code };

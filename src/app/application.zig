@@ -29,7 +29,9 @@ const AiService = @import("../services/ai_service.zig").AiService;
 
 // Auth & Server
 const JwtManager = @import("../auth/jwt.zig").JwtManager;
-const Middleware = @import("../server/middleware.zig").Middleware;
+const middleware_mod = @import("../server/middleware.zig");
+const Middleware = middleware_mod.Middleware;
+const RateLimiter = middleware_mod.RateLimiter;
 const Router = @import("../server/router.zig").Router;
 const Server = @import("../server/server.zig").Server;
 
@@ -66,6 +68,7 @@ pub const Application = struct {
 
     // Auth & Transport
     jwt_mgr: JwtManager,
+    rate_limiter: RateLimiter,
     middleware: Middleware,
     router: Router,
     server: Server,
@@ -77,7 +80,37 @@ pub const Application = struct {
         self.config = Config.initFromEnv(allocator);
         self.logger = Logger.init(.info);
         self.metrics = Metrics.init();
-        self.db = try Database.init(allocator);
+
+        // Production secret safety guard: refuse to boot in production with hardcoded or empty secrets
+        if (self.config.environment == .production) {
+            if (std.mem.eql(u8, self.config.jwt_secret, "equiwell-secret-key-kunene-2026-secure-token") or
+                self.config.jwt_secret.len < 16 or
+                self.config.db_password.len == 0)
+            {
+                std.debug.print("[FATAL] Refusing to start in production mode with missing or hardcoded development JWT_SECRET or DB_PASSWORD.\n", .{});
+                allocator.destroy(self);
+                return error.InsecureProductionConfiguration;
+            }
+        }
+
+        if (std.mem.startsWith(u8, self.config.database_url, "postgres")) {
+            const conn_info = try std.fmt.allocPrintSentinel(
+                allocator,
+                "host={s} port={d} dbname={s} user={s} password={s} connect_timeout=2",
+                .{
+                    self.config.db_host,
+                    self.config.db_port,
+                    self.config.db_name,
+                    self.config.db_user,
+                    self.config.db_password,
+                },
+                0,
+            );
+            defer allocator.free(conn_info);
+            self.db = try Database.initWithPostgres(allocator, conn_info);
+        } else {
+            self.db = try Database.init(allocator);
+        }
 
         // Repositories
         self.user_repo = UserRepository.init(self.db);
@@ -91,9 +124,14 @@ pub const Application = struct {
         self.gmaps_adapter = GoogleMapsAdapter.init(self.config.google_maps_api_key);
         self.ai_worker_client = AiWorkerClient.init(self.config.ai_worker_url);
 
-        // Auth
+        // Auth & Rate Limiting
         self.jwt_mgr = JwtManager.init(self.config.jwt_secret, self.config.token_expiry_seconds);
-        self.middleware = Middleware.init(self.jwt_mgr);
+        self.rate_limiter = RateLimiter.init(
+            self.config.rate_limit_per_min,
+            self.config.rate_limit_auth_per_min,
+            self.config.rate_limit_ai_per_min,
+        );
+        self.middleware = Middleware.initWithRateLimiter(self.jwt_mgr, &self.rate_limiter);
 
         // Services
         self.user_service = UserService.init(self.user_repo, self.jwt_mgr);

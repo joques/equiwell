@@ -9,14 +9,12 @@ const SitingSuggestion = @import("../models/ai.zig").SitingSuggestion;
 
 pub const SeedData = struct {
     pub fn seedUsers(allocator: std.mem.Allocator, list: *std.ArrayList(User)) !void {
-        // Deterministic hash of "SecurePassword123!" using PBKDF2/fallback
-        const default_hash = "b926e929192ee30e047ab90fc9d1e0d811a4ccc5f0411da2047abfccc8cd8f60";
-
+        // Unique per-user OWASP Argon2id (m=19456 KiB, t=2, p=1) PHC hashes for local seed fixtures
         try list.append(allocator, .{
             .id = try allocator.dupe(u8, "USR-001"),
             .name = try allocator.dupe(u8, "Reinhold Ndevahoma"),
             .email = try allocator.dupe(u8, "rndevahoma@equiwell.nam"),
-            .password_hash = try allocator.dupe(u8, default_hash),
+            .password_hash = try allocator.dupe(u8, "$argon2id$v=19$m=19456,t=2,p=1$ZXF3LXVzcjAwMS1zMjAyNg$KgSu6s4JSpuXQ8AtM8wEj1mNdj5Si9Os13tqjiTaKlM"),
             .role = .admin,
             .created_at = try allocator.dupe(u8, "2026-01-10T08:00:00Z"),
         });
@@ -25,7 +23,7 @@ pub const SeedData = struct {
             .id = try allocator.dupe(u8, "USR-002"),
             .name = try allocator.dupe(u8, "Maria Shikongo"),
             .email = try allocator.dupe(u8, "mshikongo@health.nam.gov"),
-            .password_hash = try allocator.dupe(u8, default_hash),
+            .password_hash = try allocator.dupe(u8, "$argon2id$v=19$m=19456,t=2,p=1$ZXF3LXVzcjAwMi1zMjAyNg$fAC9PLiv6DCVVeNDvvk7rdrHVvKgERUjTv0kQ1Zw8yM"),
             .role = .health_inspector,
             .created_at = try allocator.dupe(u8, "2026-02-15T09:30:00Z"),
         });
@@ -34,7 +32,7 @@ pub const SeedData = struct {
             .id = try allocator.dupe(u8, "USR-003"),
             .name = try allocator.dupe(u8, "Kaveto Hango"),
             .email = try allocator.dupe(u8, "khango@maint.equiwell.nam"),
-            .password_hash = try allocator.dupe(u8, default_hash),
+            .password_hash = try allocator.dupe(u8, "$argon2id$v=19$m=19456,t=2,p=1$ZXF3LXVzcjAwMy1zMjAyNg$8dXfLnui5Mzzu5QxtIyEhEE5s3W2nAPI+U2726CmSaI"),
             .role = .maintenance_crew,
             .created_at = try allocator.dupe(u8, "2026-03-01T11:00:00Z"),
         });
@@ -43,7 +41,7 @@ pub const SeedData = struct {
             .id = try allocator.dupe(u8, "USR-004"),
             .name = try allocator.dupe(u8, "Headman Tjambiru"),
             .email = try allocator.dupe(u8, "tjambiru@kunene.gov.na"),
-            .password_hash = try allocator.dupe(u8, default_hash),
+            .password_hash = try allocator.dupe(u8, "$argon2id$v=19$m=19456,t=2,p=1$ZXF3LXVzcjAwNC1zMjAyNg$d/psnH/rnxcggmitLVYgpzGqjjfS6gYwA3TWOC+q11I"),
             .role = .community_leader,
             .created_at = try allocator.dupe(u8, "2026-04-12T14:15:00Z"),
         });
@@ -52,7 +50,7 @@ pub const SeedData = struct {
             .id = try allocator.dupe(u8, "USR-005"),
             .name = try allocator.dupe(u8, "Public Observer"),
             .email = try allocator.dupe(u8, "viewer@equiwell.nam"),
-            .password_hash = try allocator.dupe(u8, default_hash),
+            .password_hash = try allocator.dupe(u8, "$argon2id$v=19$m=19456,t=2,p=1$ZXF3LXVzcjAwNS1zMjAyNg$AgpK2JZGi27PqL6cpzgbfdRIqAgn20HUiPW7I7LjcTY"),
             .role = .viewer,
             .created_at = try allocator.dupe(u8, "2026-05-01T10:00:00Z"),
         });

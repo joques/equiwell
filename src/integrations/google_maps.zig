@@ -11,10 +11,7 @@ pub const GoogleMapsAdapter = struct {
 
     /// Constructs a standard Google Maps navigation URL deep link.
     pub fn buildDirectionsUrl(allocator: std.mem.Allocator, origin_lat: f64, origin_lng: f64, dest_lat: f64, dest_lng: f64) ![]const u8 {
-        return try std.fmt.allocPrint(allocator,
-            "https://www.google.com/maps/dir/?api=1&origin={d:.6},{d:.6}&destination={d:.6},{d:.6}&travelmode=driving",
-            .{ origin_lat, origin_lng, dest_lat, dest_lng }
-        );
+        return try std.fmt.allocPrint(allocator, "https://www.google.com/maps/dir/?api=1&origin={d:.6},{d:.6}&destination={d:.6},{d:.6}&travelmode=driving", .{ origin_lat, origin_lng, dest_lat, dest_lng });
     }
 
     /// Calculates route distances, formatted durations, and turn-by-turn navigation steps.
