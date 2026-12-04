@@ -1,0 +1,115 @@
+{
+  "passed": 17,
+  "total": 17,
+  "scanner_status": {
+    "trivy_installed": false,
+    "owasp_zap_installed": false,
+    "native_http_security_suite": "EXECUTED (25/25 PASS)",
+    "native_input_validation_suite": "EXECUTED (57/57 PASS)",
+    "application_security_audit_suite": "EXECUTED (17/17 PASS)"
+  },
+  "checks": [
+    {
+      "domain": "A-Auth",
+      "test": "Acquire Valid JWTs for All 5 RBAC Roles",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "domain": "A-Auth",
+      "test": "Reject JWT 'alg: none' Signature Bypass Attack -> 401",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "domain": "A-Auth",
+      "test": "Reject JWT Payload Role Escalation (Invalid HMAC) -> 401",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "domain": "A-Auth",
+      "test": "Reject Non-Bearer Authorization Scheme ('Basic') -> 401",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "domain": "B-RBAC",
+      "test": "Block Health Inspector from POST /telemetry -> 403 Forbidden",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "domain": "B-RBAC",
+      "test": "Block Maintenance Crew from POST /lab-tests -> 403 Forbidden",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "domain": "B-RBAC",
+      "test": "Block Community Leader from DELETE /boreholes/{id} -> 403 Forbidden",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "domain": "B-RBAC",
+      "test": "Block Maintenance Crew from POST /community-requests -> 403 Forbidden",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "domain": "B-RBAC",
+      "test": "Block Read-Only Viewer from POST /suggestions/generate -> 403 Forbidden",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "domain": "C-InputSec",
+      "test": "Reject SQL Injection in Login Email/Password -> 400/401",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "domain": "C-InputSec",
+      "test": "Parameterized SQL ($1..$9) Neutralizes 'DROP TABLE users' Payload",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "domain": "C-InputSec",
+      "test": "Block Path Traversal in URL Parameter -> 404 Not Found",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "domain": "C-InputSec",
+      "test": "Sanitize Unsafe X-Request-ID Header (Replace with eqw-*)",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "domain": "D-HttpSec",
+      "test": "All 7 Mandatory Security & Correlation Headers Present",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "domain": "D-HttpSec",
+      "test": "External Client Cannot Manipulate Rate Limits via X-RateLimit-Test-Limit Header",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "domain": "E-Secrets",
+      "test": "Error Responses Leak Zero Secrets, SQL Queries, or Stack Traces",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "domain": "F-Deps",
+      "test": "Supply Chain Audit: Zero Third-Party Packages in build.zig.zon",
+      "status": "PASS",
+      "detail": ""
+    }
+  ]
+}

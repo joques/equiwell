@@ -1,0 +1,928 @@
+{
+  "info": {
+    "name": "EquiWell Enterprise API Certification Collection (v1.1.0-rc1)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01-health",
+      "item": [
+        {
+          "name": "GET /health",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/health"
+            }
+          }
+        },
+        {
+          "name": "GET /health/live",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/health/live"
+            }
+          }
+        },
+        {
+          "name": "GET /health/ready",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/health/ready"
+            }
+          }
+        },
+        {
+          "name": "OPTIONS /boreholes (CORS Preflight)",
+          "request": {
+            "method": "OPTIONS",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/boreholes"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "02-authentication",
+      "item": [
+        {
+          "name": "POST /users/register",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/register"
+            }
+          }
+        },
+        {
+          "name": "POST /users/login (Valid)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/login"
+            }
+          }
+        },
+        {
+          "name": "POST /users/login (Invalid Credentials -> 401)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/login"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "03-user-management",
+      "item": [
+        {
+          "name": "GET /users (Paginated & Filtered)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users?limit=10&sort_by=id&order=asc&envelope=true"
+            }
+          }
+        },
+        {
+          "name": "GET /users/{id}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/USR-001"
+            }
+          }
+        },
+        {
+          "name": "PUT /users/{id}",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/{{target_user_id}}"
+            }
+          }
+        },
+        {
+          "name": "PATCH /users/{id}/role",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/{{target_user_id}}/role"
+            }
+          }
+        },
+        {
+          "name": "DELETE /users/{id}",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/{{target_user_id}}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "04-authorization",
+      "item": [
+        {
+          "name": "GET /users without token -> 401",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users"
+            }
+          }
+        },
+        {
+          "name": "GET /users with Viewer token -> 403",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users"
+            }
+          }
+        },
+        {
+          "name": "DELETE /boreholes/{id} with Viewer token -> 403",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/boreholes/BH-1002"
+            }
+          }
+        },
+        {
+          "name": "POST /boreholes/{id}/lab-tests with Maintenance token -> 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/boreholes/BH-1002/lab-tests"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "05-core-business-operations",
+      "item": [
+        {
+          "name": "GET /dashboard/summary",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/dashboard/summary"
+            }
+          }
+        },
+        {
+          "name": "GET /boreholes",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/boreholes"
+            }
+          }
+        },
+        {
+          "name": "GET /boreholes/BH-1002",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/boreholes/BH-1002"
+            }
+          }
+        },
+        {
+          "name": "POST /boreholes",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/boreholes"
+            }
+          }
+        },
+        {
+          "name": "PUT /boreholes/{id}",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/boreholes/{{borehole_id}}"
+            }
+          }
+        },
+        {
+          "name": "PATCH /boreholes/{id}",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/boreholes/{{borehole_id}}"
+            }
+          }
+        },
+        {
+          "name": "DELETE /boreholes/{id}",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/boreholes/{{borehole_id}}"
+            }
+          }
+        },
+        {
+          "name": "POST /boreholes/BH-1002/lab-tests",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/boreholes/BH-1002/lab-tests"
+            }
+          }
+        },
+        {
+          "name": "GET /boreholes/BH-1002/lab-tests",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/boreholes/BH-1002/lab-tests"
+            }
+          }
+        },
+        {
+          "name": "GET /boreholes/BH-1002/usage-quotas",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/boreholes/BH-1002/usage-quotas"
+            }
+          }
+        },
+        {
+          "name": "POST /boreholes/BH-1002/telemetry",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/boreholes/BH-1002/telemetry"
+            }
+          }
+        },
+        {
+          "name": "GET /maintenance-alerts",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/maintenance-alerts"
+            }
+          }
+        },
+        {
+          "name": "GET /boreholes/BH-1002/history",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/boreholes/BH-1002/history"
+            }
+          }
+        },
+        {
+          "name": "GET /allocation-metrics",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/allocation-metrics"
+            }
+          }
+        },
+        {
+          "name": "POST /community-requests",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/community-requests"
+            }
+          }
+        },
+        {
+          "name": "GET /community-requests",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/community-requests"
+            }
+          }
+        },
+        {
+          "name": "GET /boreholes/BH-1002/logistics",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/boreholes/BH-1002/logistics"
+            }
+          }
+        },
+        {
+          "name": "POST /routes/calculate",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/routes/calculate"
+            }
+          }
+        },
+        {
+          "name": "POST /routes/google-maps-directions",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/routes/google-maps-directions"
+            }
+          }
+        },
+        {
+          "name": "GET /factors",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/factors"
+            }
+          }
+        },
+        {
+          "name": "POST /suggestions/generate",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/suggestions/generate"
+            }
+          }
+        },
+        {
+          "name": "GET /suggestions/SUG-1001",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/suggestions/SUG-1001"
+            }
+          }
+        },
+        {
+          "name": "POST /ai/predict-yield",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/ai/predict-yield"
+            }
+          }
+        },
+        {
+          "name": "POST /ai/aquifer-depletion-risk",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/ai/aquifer-depletion-risk"
+            }
+          }
+        },
+        {
+          "name": "POST /ai/siting-tasks/async",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/ai/siting-tasks/async"
+            }
+          }
+        },
+        {
+          "name": "GET /tasks/{id}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tasks/TASK-901"
+            }
+          }
+        },
+        {
+          "name": "POST /callbacks/ai/siting-complete",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/callbacks/ai/siting-complete"
+            }
+          }
+        },
+        {
+          "name": "POST /ai/training-data/borehole-logs",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/ai/training-data/borehole-logs"
+            }
+          }
+        },
+        {
+          "name": "POST /ai/training-data/yield-maps",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/ai/training-data/yield-maps"
+            }
+          }
+        },
+        {
+          "name": "POST /ai/routes/terrain-feasibility",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/ai/routes/terrain-feasibility"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "06-input-validation",
+      "item": [
+        {
+          "name": "Malformed JSON payload -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/boreholes"
+            }
+          }
+        },
+        {
+          "name": "Invalid GPS coordinates -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/boreholes"
+            }
+          }
+        },
+        {
+          "name": "Invalid calendar date (2026-02-29) -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/boreholes"
+            }
+          }
+        },
+        {
+          "name": "Invalid pagination limit (limit=0) -> 400",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/boreholes?limit=0"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "07-error-handling",
+      "item": [
+        {
+          "name": "Nonexistent route -> 404",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/nonexistent-endpoint"
+            }
+          }
+        },
+        {
+          "name": "Nonexistent borehole -> 404",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/boreholes/BH-999999"
+            }
+          }
+        },
+        {
+          "name": "Oversized Content-Length -> 413",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/boreholes"
+            }
+          }
+        },
+        {
+          "name": "Rate limit exceeded -> 429",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/login"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "08-database-workflows",
+      "item": [
+        {
+          "name": "Create -> Read -> Update -> Patch -> Delete Borehole Lifecycle",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/boreholes"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "09-metrics",
+      "item": [
+        {
+          "name": "GET /metrics (JSON Snapshot)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/metrics"
+            }
+          }
+        },
+        {
+          "name": "GET /metrics/prometheus (OpenMetrics 0.0.4)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/metrics/prometheus"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "10-regression",
+      "item": [
+        {
+          "name": "Legacy Root Path Compatibility (/dashboard/summary)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "http://127.0.0.1:8080/dashboard/summary"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

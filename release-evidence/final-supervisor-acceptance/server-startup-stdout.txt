@@ -1,0 +1,2 @@
+[EquiWell] Launching live server at http://127.0.0.1:8080 (Ready for Postman)
+[EquiWell] Press Ctrl+C for graceful shutdown.

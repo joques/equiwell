@@ -1,0 +1,408 @@
+{
+  "passed": 66,
+  "total": 67,
+  "results": [
+    {
+      "folder": "01-health",
+      "test": "GET /api/v1/health -> 200 OK + UP status",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "01-health",
+      "test": "X-Request-ID correlation header echoed",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "01-health",
+      "test": "OWASP X-Content-Type-Options: nosniff present",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "01-health",
+      "test": "OWASP X-Frame-Options: DENY present",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "01-health",
+      "test": "OWASP Strict-Transport-Security present",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "01-health",
+      "test": "GET /api/v1/health/live -> 200 OK",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "01-health",
+      "test": "GET /api/v1/health/ready -> 200 OK + READY",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "01-health",
+      "test": "OPTIONS /api/v1/boreholes -> 204 No Content + CORS headers",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "01-health",
+      "test": "HEAD /api/v1/boreholes -> 200 OK + Content-Length header + Empty Body",
+      "status": "FAIL",
+      "detail": ""
+    },
+    {
+      "folder": "02-authentication",
+      "test": "POST /api/v1/users/register -> 201 Created",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "02-authentication",
+      "test": "X-RateLimit-Limit header present on auth endpoint",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "02-authentication",
+      "test": "POST /api/v1/users/login (Admin) -> 200 OK + JWT",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "02-authentication",
+      "test": "POST /api/v1/users/login (Viewer) -> 200 OK + JWT",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "02-authentication",
+      "test": "POST /api/v1/users/login (Wrong Password) -> 401 Unauthorized",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "02-authentication",
+      "test": "POST /api/v1/users/login (Nonexistent Email) -> 401 Unauthorized",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "03-user-management",
+      "test": "GET /api/v1/users (Paginated Envelope) -> 200 OK",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "03-user-management",
+      "test": "GET /api/v1/users?role=admin -> 200 OK + filtered",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "03-user-management",
+      "test": "GET /api/v1/users/{id} -> 200 OK",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "03-user-management",
+      "test": "PUT /api/v1/users/{id} -> 200 OK",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "03-user-management",
+      "test": "PATCH /api/v1/users/{id}/role -> 200 OK",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "04-authorization",
+      "test": "GET /api/v1/users (No Token) -> 401 Unauthorized",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "04-authorization",
+      "test": "GET /api/v1/users (Tampered JWT) -> 401 Unauthorized",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "04-authorization",
+      "test": "GET /api/v1/users (Viewer Token) -> 403 Forbidden",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "04-authorization",
+      "test": "PATCH /api/v1/users/{id}/role (Viewer Privilege Escalation Attempt) -> 403 Forbidden",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "04-authorization",
+      "test": "DELETE /api/v1/boreholes/BH-1002 (Viewer Token) -> 403 Forbidden",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "04-authorization",
+      "test": "POST /api/v1/ai/siting-tasks/async (Viewer Token) -> 403 Forbidden",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "05-core-business-operations",
+      "test": "GET /api/v1/dashboard/summary -> 200 OK",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "05-core-business-operations",
+      "test": "GET /api/v1/boreholes (Paginated & Sorted Desc) -> 200 OK",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "05-core-business-operations",
+      "test": "GET /api/v1/boreholes?search=Opuwo -> 200 OK",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "05-core-business-operations",
+      "test": "GET /api/v1/boreholes/BH-1002 -> 200 OK",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "05-core-business-operations",
+      "test": "POST /api/v1/boreholes/BH-1002/lab-tests -> 201 Created",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "05-core-business-operations",
+      "test": "GET /api/v1/boreholes/BH-1002/lab-tests -> 200 OK",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "05-core-business-operations",
+      "test": "GET /api/v1/boreholes/BH-1002/usage-quotas -> 200 OK",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "05-core-business-operations",
+      "test": "POST /api/v1/boreholes/BH-1002/telemetry -> 201 Created",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "05-core-business-operations",
+      "test": "GET /api/v1/maintenance-alerts (Filtered + Envelope) -> 200 OK",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "05-core-business-operations",
+      "test": "GET /api/v1/boreholes/BH-1002/history -> 200 OK",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "05-core-business-operations",
+      "test": "GET /api/v1/allocation-metrics -> 200 OK",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "05-core-business-operations",
+      "test": "POST /api/v1/community-requests -> 201 Created",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "05-core-business-operations",
+      "test": "GET /api/v1/community-requests (Paginated) -> 200 OK",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "05-core-business-operations",
+      "test": "GET /api/v1/boreholes/BH-1002/logistics -> 200 OK",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "05-core-business-operations",
+      "test": "POST /api/v1/routes/calculate -> 200 OK",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "05-core-business-operations",
+      "test": "POST /api/v1/routes/google-maps-directions -> 200 OK",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "05-core-business-operations",
+      "test": "GET /api/v1/factors -> 200 OK",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "05-core-business-operations",
+      "test": "POST /api/v1/suggestions/generate -> 201 Created",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "05-core-business-operations",
+      "test": "GET /api/v1/suggestions/{id} -> 200 OK",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "05-core-business-operations",
+      "test": "POST /api/v1/ai/predict-yield -> 200 OK",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "05-core-business-operations",
+      "test": "POST /api/v1/ai/aquifer-depletion-risk -> 200 OK",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "05-core-business-operations",
+      "test": "POST /api/v1/ai/siting-tasks/async -> 202 Accepted",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "05-core-business-operations",
+      "test": "GET /api/v1/tasks/{id} -> 200 OK",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "05-core-business-operations",
+      "test": "POST /api/v1/callbacks/ai/siting-complete -> 200 OK",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "05-core-business-operations",
+      "test": "POST /api/v1/ai/training-data/borehole-logs -> 201 Created",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "05-core-business-operations",
+      "test": "POST /api/v1/ai/training-data/yield-maps -> 201 Created",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "05-core-business-operations",
+      "test": "POST /api/v1/ai/routes/terrain-feasibility -> 200 OK",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "06-input-validation",
+      "test": "Malformed JSON rejected -> 400 Bad Request",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "06-input-validation",
+      "test": "Missing required fields rejected -> 400 Bad Request",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "06-input-validation",
+      "test": "Non-leap-year Feb 29 (2026-02-29) rejected -> 400 Bad Request",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "06-input-validation",
+      "test": "Invalid pagination limit=0 rejected -> 400 Bad Request",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "06-input-validation",
+      "test": "Invalid sort order=sideways rejected -> 400 Bad Request",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "07-error-handling",
+      "test": "Unknown route returns 404 Not Found",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "07-error-handling",
+      "test": "Nonexistent borehole returns 404 Not Found",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "07-error-handling",
+      "test": "Unsupported HTTP method on /dashboard/summary returns 404",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "07-error-handling",
+      "test": "Per-IP Rate Limiter enforces 429 Too Many Requests + Retry-After after 60 auth requests/min",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "08-database-workflows",
+      "test": "Full Create -> Read -> Delete -> Verify 404 Borehole Workflow",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "08-database-workflows",
+      "test": "Cleanup Cert User (DELETE /api/v1/users/{id}) -> 200 OK",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "09-metrics",
+      "test": "GET /api/v1/metrics (JSON) -> 200 OK",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "09-metrics",
+      "test": "GET /api/v1/metrics/prometheus (OpenMetrics 0.0.4) -> 200 OK",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "folder": "10-regression",
+      "test": "Legacy Root Path (/dashboard/summary) Backward Compatibility -> 200 OK",
+      "status": "PASS",
+      "detail": ""
+    }
+  ]
+}

@@ -1,0 +1,132 @@
+{
+  "passed": 21,
+  "total": 21,
+  "results": [
+    {
+      "category": "00-engine",
+      "test": "PostgreSQL 18 Engine Reachable & Verified",
+      "status": "PASS",
+      "detail": "PostgreSQL 18.6 on x86_64-windows, compiled by msvc-19.44.35229, 64-bit"
+    },
+    {
+      "category": "00-engine",
+      "test": "Provision Isolated Disposable Test Databases",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "category": "E-migrations",
+      "test": "Fresh Database Migration (database/schema.sql)",
+      "status": "PASS",
+      "detail": "psql:database/schema.sql:9: NOTICE:  table \"drilling_logs\" does not exist, skipping\npsql:database/schema.sql:10: NOTICE:  table \"siting_suggestions\" does not exist, skipping\npsql:database/schema.sql:11: NOTICE:  table \"community_requests\" does not exist, skipping\npsql:database/schema.sql:12: NOTICE:  table \"yield_history\" does not exist, skipping\npsql:database/schema.sql:13: NOTICE:  table \"maintenance_alerts\" does not exist, skipping\npsql:database/schema.sql:14: NOTICE:  table \"telemetry_records\" does not exist, skipping\npsql:database/schema.sql:15: NOTICE:  table \"usage_quotas\" does not exist, skipping\npsql:database/schema.sql:16: NOTICE:  table \"lab_tests\" does not exist, skipping\npsql:database/schema.sql:17: NOTICE:  table \"boreholes\" does not exist, skipping\npsql:database/schema.sql:18: NOTICE:  table \"users\" does not exist, skipping"
+    },
+    {
+      "category": "E-migrations",
+      "test": "Idempotent Re-Migration on Populated Database (0 Errors)",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "category": "A-schema",
+      "test": "All 10 Domain Tables Present in Schema",
+      "status": "PASS",
+      "detail": "Count=10"
+    },
+    {
+      "category": "A-schema",
+      "test": "All 10 Tables Have Explicit PRIMARY KEY Constraints",
+      "status": "PASS",
+      "detail": "PKs=10"
+    },
+    {
+      "category": "A-schema",
+      "test": "All 6 Referential FOREIGN KEY Constraints Present",
+      "status": "PASS",
+      "detail": "FKs=6"
+    },
+    {
+      "category": "A-schema",
+      "test": "All 13 Performance Secondary Indexes Present (idx_*)",
+      "status": "PASS",
+      "detail": "Indexes=13"
+    },
+    {
+      "category": "A-schema",
+      "test": "CHECK Constraint Rejects Invalid User Role ('super_hacker')",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "category": "A-schema",
+      "test": "CHECK Constraint Rejects Invalid Pump Type ('nuclear')",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "category": "A-schema",
+      "test": "CHECK Constraint Rejects Solar Battery > 100% (150)",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "category": "B-transactions",
+      "test": "Explicit BEGIN / COMMIT Persists Record",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "category": "B-transactions",
+      "test": "Explicit BEGIN / ROLLBACK Discards Uncommitted Record",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "category": "B-transactions",
+      "test": "Nested SAVEPOINT / ROLLBACK TO SAVEPOINT Preserves Outer & Discards Inner",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "category": "C-concurrency",
+      "test": "16 Concurrent PostgreSQL Workers Insert 16/16 Records Without Deadlock",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "category": "D-integrity",
+      "test": "Production Database (equiwelldb) Has Zero Orphan Foreign-Key Records",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "category": "D-integrity",
+      "test": "ON DELETE CASCADE Automatically Purges Dependent Lab Tests, Quotas & History",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "category": "D-integrity",
+      "test": "FK RESTRICT Prevents Deleting Health Inspector Referenced by Certified Lab Tests",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "category": "F-backup-restore",
+      "test": "pg_dump Generates Complete Backup Artifact of equiwelldb",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "category": "F-backup-restore",
+      "test": "Restore Backup Artifact into Isolated equiwelldb_restore_verify DB",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "category": "F-backup-restore",
+      "test": "10/10 Tables Match Record Counts Exactly Between Production and Restored DB",
+      "status": "PASS",
+      "detail": "{\"users\": {\"prod\": 42, \"restored\": 42}, \"boreholes\": {\"prod\": 179, \"restored\": 179}, \"lab_tests\": {\"prod\": 75, \"restored\": 75}, \"usage_quotas\": {\"prod\": 2, \"restored\": 2}, \"telemetry_records\": {\"prod\": 115, \"restored\": 115}, \"maintenance_alerts\": {\"prod\": 9, \"restored\": 9}, \"yield_history\": {\"prod\": 5, \"restored\": 5}, \"community_requests\": {\"prod\": 79, \"restored\": 79}, \"siting_suggestions\": {\"prod\": 95, \"restored\": 95}, \"drilling_logs\": {\"prod\": 95, \"restored\": 95}}"
+    }
+  ]
+}

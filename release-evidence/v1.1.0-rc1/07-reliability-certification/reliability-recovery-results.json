@@ -1,0 +1,36 @@
+{
+  "passed": 6,
+  "total": 6,
+  "results": [
+    {
+      "test": "Database Unavailable Simulation: Liveness UP (200), Readiness Degraded (503), Emergency Read-Only Seed Access (200)",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "Database Fallback Write Safety: Controlled Writes Strictly Rejected with 503 (Zero Silent Volatile Writes)",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "Invalid Environment Config Simulation: Safe Fallback Without Crash",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "Pre-Crash Mutation: Borehole Created in PostgreSQL (equiwelldb)",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "Post-Restart Recovery: Borehole State Hydrated Intact from PostgreSQL 18",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "Aborted Mid-Payload TCP Connection Recovery: Worker Reclaims Socket Cleanly",
+      "status": "PASS",
+      "detail": ""
+    }
+  ]
+}

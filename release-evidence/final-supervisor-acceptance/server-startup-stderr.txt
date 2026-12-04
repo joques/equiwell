@@ -1,0 +1,12 @@
+[PostgreSQL] Connected to durable PostgreSQL 18 database (equiwelldb).
+[PostgreSQL] Loaded 42 users, 179 boreholes, 76 lab tests, 9 alerts from equiwelldb.
+
+=======================================================
+  EquiWell Enterprise Backend (Zig v0.17)
+  Listening on http://127.0.0.1:8080
+  API Base: /api/v1 (Canonical) + Legacy Root
+  Worker Pool: 16 Threads (Bounded Capacity 256)
+  Max Request Body: 10 MB | Socket Timeout: 5000ms
+  Architecture: Cross-Platform Layered Clean Enterprise
+=======================================================
+

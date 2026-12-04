@@ -1,0 +1,11 @@
+﻿GET /api/v1/health/live = 200 (Expected 200)
+GET /api/v1/health/ready = 503 (Expected 503)
+GET /api/v1/boreholes (Read-Only Seed) = 200 (Expected 200)
+POST /api/v1/boreholes = 503 (Expected 503)
+POST /api/v1/users/register = 503 (Expected 503)
+POST /api/v1/community-requests = 503 (Expected 503)
+PUT /api/v1/boreholes/BH-1001 = 503 (Expected 503)
+PATCH /api/v1/boreholes/BH-1001 = 503 (Expected 503)
+DELETE /api/v1/boreholes/BH-1001 = 503 (Expected 503)
+Production Secret Guard (ENVIRONMENT=production with default secrets): ExitCode=1, Stderr=[FATAL] Refusing to start in production mode with hardcoded development JWT_SECRET or DB_PASSWORD.
+error: InsecureProductionConfiguration

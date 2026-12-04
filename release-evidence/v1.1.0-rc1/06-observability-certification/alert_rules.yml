@@ -1,0 +1,35 @@
+groups:
+  - name: equiwell_api_alerts
+    rules:
+      - alert: EquiWellHighServerErrorRate
+        expr: rate(equiwell_http_requests_by_status_total{class="5xx"}[5m]) > 0.05
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "EquiWell 5xx Server Error Rate Exceeded 5%"
+          description: "High 5xx error rate observed on EquiWell API."
+
+      - alert: EquiWellHighLatencyP95
+        expr: equiwell_http_request_duration_milliseconds_avg > 500
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "EquiWell Average Request Latency Above 500ms"
+
+      - alert: EquiWellWorkerQueueSaturation
+        expr: increase(equiwell_worker_tasks_total{result="queue_rejected"}[5m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "EquiWell 256-Socket Worker Pool Queue Saturation Detected"
+
+      - alert: EquiWellBruteForceOrRateLimitSpike
+        expr: increase(equiwell_security_events_total{type="rate_or_security_rejection"}[5m]) > 50
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Elevated Rate Limit (429) or Payload Security Rejections (413/431)"

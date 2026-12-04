@@ -1,0 +1,32 @@
+﻿1. CREATE POST /api/v1/boreholes -> borehole_id=BH-1186
+   id    |         name          | pump_type | yield_lph | status  
+---------+-----------------------+-----------+-----------+---------
+ BH-1186 | Supervisor Audit Well | solar     |      2450 | working
+(1 row)
+
+2. READ GET /api/v1/boreholes/BH-1186 -> name=Supervisor Audit Well, pump_type=solar, yield_lph=2450
+3. UPDATE PUT /api/v1/boreholes/BH-1186 -> Borehole BH-1186 updated successfully.
+   id    |              name              | pump_type | yield_lph | status  
+---------+--------------------------------+-----------+-----------+---------
+ BH-1186 | Supervisor Audit Well Upgraded | hybrid    |      3600 | working
+(1 row)
+
+4. PATCH /api/v1/boreholes/BH-1186 -> Borehole BH-1186 operational status patched.
+   id    |              name              | pump_type | yield_lph |        status        
+---------+--------------------------------+-----------+-----------+----------------------
+ BH-1186 | Supervisor Audit Well Upgraded | hybrid    |      3600 | maintenance_required
+(1 row)
+
+5. DELETE /api/v1/boreholes/BH-1186 -> Borehole BH-1186 successfully removed from the system.
+ remaining_rows 
+----------------
+              0
+(1 row)
+
+6. Password Hash Algorithm Distribution in equiwelldb:
+   algo   | count 
+----------+-------
+ argon2id |     5
+ pbkdf2   |    37
+(2 rows)
+
